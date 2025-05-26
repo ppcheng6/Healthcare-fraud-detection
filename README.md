@@ -11,8 +11,8 @@ This project demonstrates a healthcare fraud detection prototype using rule-base
 
 1. **Clone the repository**:
    ```bash
-   git clone <repository-url>
-   cd <repository-folder>
+   git clone https://github.com/PongPingCheng/PoC.git
+   cd PoC
    ```
 
 2. **Install dependencies**:
