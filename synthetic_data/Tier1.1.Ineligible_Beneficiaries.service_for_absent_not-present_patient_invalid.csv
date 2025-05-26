@@ -1,0 +1,11 @@
+Patient ID,Provider ID,Date,Time,Location,Diagnosis,Type of service
+P014,H001,2025-05-26,04:44,Hospital X,R07,Colonoscopy
+P014,D007,2025-05-26,04:44,Hospital X,R51,Mammogram
+P014,D007,2025-05-26,04:44,Clinic A,J18,Chest CT
+P014,D006,2025-05-26,04:44,Clinic B,J18,Chest CT
+P014,D002,2025-05-26,04:44,Clinic A,Z12,Blood Panel
+P014,D004,2025-05-26,04:44,Clinic A,R07,Colonoscopy
+P014,D015,2025-05-26,04:44,Clinic B,Z12,Blood Panel
+P014,D010,2025-05-26,04:44,Clinic B,R07,Colonoscopy
+P014,D005,2025-05-26,04:44,Clinic A,J18,Chest CT
+P014,D010,2025-05-26,04:44,Hospital X,Z12,Blood Panel

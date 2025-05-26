@@ -1,0 +1,51 @@
+Patient ID,Provider ID,Date,Time,Location,Diagnosis,Type of service
+P013,D001,2025-05-25,10:02,Clinic A,M54,Blood Panel
+P002,D007,2025-05-25,21:32,Clinic B,I10,Cognitive Test
+P004,D009,2025-05-25,22:54,Hospital X,Z00,Blood Panel
+P005,D007,2025-05-25,09:06,Clinic A,E11,Neurological Exam
+P007,H001,2025-05-25,15:59,Clinic A,F03,X-Ray
+P013,D009,2025-05-25,10:10,Clinic B,R51,Mammogram
+P010,D013,2025-05-26,01:12,Hospital X,N40,Brain scan
+P002,D003,2025-05-25,07:36,Clinic B,R07,Colonoscopy
+P008,D002,2025-05-25,11:39,Clinic B,Z12,Blood Panel
+P016,H001,2025-05-25,15:59,Clinic A,E11,Neurological Exam
+P003,D002,2025-05-26,03:00,Clinic A,E11,Neurological Exam
+P005,D004,2025-05-25,10:22,Clinic A,R07,Colonoscopy
+P011,D006,2025-05-25,07:38,Clinic A,E11,Neurological Exam
+P007,H001,2025-05-25,08:29,Hospital X,I10,Cognitive Test
+P009,D001,2025-05-25,11:43,Hospital X,J18,Chest CT
+P016,D014,2025-05-26,04:40,Hospital X,R07,Colonoscopy
+P012,H001,2025-05-26,04:36,Clinic A,Z00,Blood Panel
+P003,D007,2025-05-25,07:30,Clinic B,R07,Colonoscopy
+P004,D003,2025-05-25,05:48,Clinic A,N40,Brain scan
+P015,D010,2025-05-25,20:48,Clinic A,R51,Mammogram
+P003,D004,2025-05-25,22:42,Clinic A,N40,Brain scan
+P001,D012,2025-05-25,06:03,Clinic A,Z12,Blood Panel
+P006,D004,2025-05-26,01:26,Clinic B,R07,Colonoscopy
+P013,D012,2025-05-25,09:25,Clinic B,R07,Colonoscopy
+P008,D012,2025-05-25,10:21,Clinic A,Z12,Blood Panel
+P015,D009,2025-05-25,16:54,Clinic B,N40,Brain scan
+P015,D011,2025-05-26,02:09,Hospital X,J18,Chest CT
+P015,D002,2025-05-25,17:07,Hospital X,E11,Neurological Exam
+P006,H002,2025-05-25,08:21,Clinic A,E11,Neurological Exam
+P015,H001,2025-05-25,13:52,Hospital X,Z12,Blood Panel
+P011,D014,2025-05-25,19:12,Clinic A,M54,Blood Panel
+P014,D003,2025-05-26,03:17,Clinic A,Z00,Blood Panel
+P014,D007,2025-05-25,10:09,Clinic B,I10,Cognitive Test
+P015,D006,2025-05-25,22:11,Clinic B,J18,Chest CT
+P012,D007,2025-05-25,13:34,Hospital X,M54,Blood Panel
+P003,D008,2025-05-26,01:28,Clinic A,N40,Brain scan
+P010,H001,2025-05-26,03:47,Clinic A,M54,Blood Panel
+P002,D003,2025-05-25,06:19,Clinic B,Z12,Blood Panel
+P009,D003,2025-05-25,22:48,Clinic B,M54,Blood Panel
+P006,D007,2025-05-25,23:02,Clinic A,M54,Blood Panel
+P012,D008,2025-05-25,11:26,Clinic A,J18,Chest CT
+P005,D013,2025-05-25,15:02,Hospital X,N40,Brain scan
+P015,D008,2025-05-25,16:43,Clinic B,Z00,Blood Panel
+P014,D007,2025-05-26,01:44,Hospital X,I10,Cognitive Test
+P006,D012,2025-05-26,04:23,Hospital X,R51,Mammogram
+P010,H001,2025-05-25,07:34,Hospital X,R07,Colonoscopy
+P013,D006,2025-05-25,14:37,Hospital X,R51,Mammogram
+P002,D008,2025-05-25,23:17,Clinic A,I10,Cognitive Test
+P001,D014,2025-05-26,02:03,Hospital X,Z12,Blood Panel
+P008,H002,2025-05-25,10:24,Clinic A,R07,Colonoscopy

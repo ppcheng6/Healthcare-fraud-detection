@@ -1,0 +1,12 @@
+{
+    "Patient ID": "P001",
+    "Provider ID": "D001",
+    "Date": "2025-05-26",
+    "Time": "05:38:07",
+    "Location": "Clinic A",
+    "Diagnosis": "J18",
+    "Type of service": "Chest CT",
+    "value": "Low",
+    "fraud_score": "Green",
+    "fraud_alerts": []
+}

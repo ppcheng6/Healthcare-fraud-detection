@@ -1,0 +1,11 @@
+Patient ID,Provider ID,Date,Time,Location,Diagnosis,Type of service
+P007,D012,2025-05-26,04:44,Clinic B,R51,Mammogram
+P009,D003,2025-05-26,04:44,Clinic A,F03,X-Ray
+P016,D014,2025-05-26,04:44,Clinic A,I10,Repeat MRI
+P014,D003,2025-05-26,04:44,Clinic A,N40,Multiple body scans same visit
+P013,D012,2025-05-26,04:44,Clinic B,Z00,Blood Panel
+P004,D008,2025-05-26,04:44,Hospital X,Z00,Repeat MRI
+P014,D008,2025-05-26,04:44,Hospital X,R51,Mammogram
+P004,D008,2025-05-26,04:44,Hospital X,F03,X-Ray
+P015,D012,2025-05-26,04:44,Clinic B,E11,Neurological Exam
+P015,H002,2025-05-26,04:44,Hospital X,M54,Blood Panel

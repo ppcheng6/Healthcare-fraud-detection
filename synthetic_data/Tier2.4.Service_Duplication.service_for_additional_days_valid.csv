@@ -1,0 +1,21 @@
+Patient ID,Provider ID,Date,Time,Location,Diagnosis,Type of service
+P011,D014,2025-05-26,04:44,Clinic A,J18,Chest CT
+P011,D012,2025-05-26,04:44,Hospital X,J18,Chest CT
+P008,D002,2025-05-26,04:44,Clinic A,Z00,Blood Panel
+P013,H002,2025-05-26,04:44,Clinic A,I10,Cognitive Test
+P011,D010,2025-05-26,04:44,Hospital X,F03,X-Ray
+P009,D005,2025-05-26,04:44,Hospital X,R07,Colonoscopy
+P016,H001,2025-05-26,04:44,Clinic B,N40,Brain scan
+P010,D003,2025-05-26,04:44,Clinic A,J18,Chest CT
+P014,D015,2025-05-26,04:44,Clinic A,E11,Neurological Exam
+P015,D005,2025-05-26,04:44,Clinic B,Z00,Blood Panel
+P004,D015,2025-05-26,04:44,Clinic A,R07,Colonoscopy
+P009,D004,2025-05-26,04:44,Clinic A,R51,Mammogram
+P001,D015,2025-05-26,04:44,Clinic A,E11,Neurological Exam
+P001,D015,2025-05-26,04:44,Hospital X,J18,Chest CT
+P011,H002,2025-05-26,04:44,Clinic B,R07,Colonoscopy
+P002,D002,2025-05-26,04:44,Hospital X,R51,Mammogram
+P010,D015,2025-05-26,04:44,Hospital X,F03,X-Ray
+P012,D010,2025-05-26,04:44,Hospital X,J18,Chest CT
+P002,D002,2025-05-26,04:44,Hospital X,R07,Colonoscopy
+P015,D014,2025-05-26,04:44,Clinic A,J18,Chest CT

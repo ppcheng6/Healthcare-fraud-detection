@@ -1,0 +1,11 @@
+Patient ID,Provider ID,Date,Time,Location,Diagnosis,Type of service
+P011,D010,2025-05-26,04:44,Clinic B,I10,Cognitive Test
+P009,D011,2025-05-26,04:44,Hospital X,N40,Brain scan
+P011,H001,2025-05-26,04:44,Hospital X,R51,Mammogram
+P009,D010,2025-05-26,04:44,Hospital X,M54,Blood Panel
+P011,D010,2025-05-26,04:44,Clinic A,J18,Chest CT
+P009,D009,2025-05-26,04:44,Hospital X,Z12,Blood Panel
+P009,D010,2025-05-26,04:44,Clinic B,N40,Brain scan
+P011,D011,2025-05-26,04:44,Hospital X,I10,Cognitive Test
+P009,D011,2025-05-26,04:44,Clinic B,R07,Colonoscopy
+P009,D015,2025-05-26,04:44,Clinic B,R51,Mammogram

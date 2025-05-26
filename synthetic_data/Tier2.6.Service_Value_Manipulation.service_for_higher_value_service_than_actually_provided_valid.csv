@@ -1,0 +1,16 @@
+Patient ID,Provider ID,Date,Time,Location,Diagnosis,Type of service,value
+P003,D012,2025-05-26,04:44,Hospital X,E11,Neurological Exam,Low
+P015,D011,2025-05-26,04:44,Clinic B,Z12,Blood Panel,Medium
+P007,H001,2025-05-26,04:44,Hospital X,R51,Mammogram,Medium
+P003,D002,2025-05-26,04:44,Clinic A,R51,Mammogram,Medium
+P009,D001,2025-05-26,04:44,Hospital X,R51,Mammogram,Medium
+P005,D004,2025-05-26,04:44,Clinic B,M54,Blood Panel,Medium
+P010,D003,2025-05-26,04:44,Clinic B,M54,Blood Panel,Low
+P001,D009,2025-05-26,04:44,Hospital X,E11,Neurological Exam,High
+P016,H002,2025-05-26,04:44,Hospital X,N40,Brain scan,Low
+P011,H001,2025-05-26,04:44,Hospital X,F03,X-Ray,Low
+P012,D006,2025-05-26,04:44,Clinic A,R51,Mammogram,Medium
+P016,D013,2025-05-26,04:44,Clinic B,E11,Neurological Exam,High
+P013,D007,2025-05-26,04:44,Clinic B,M54,Blood Panel,Low
+P007,D007,2025-05-26,04:44,Hospital X,R51,Mammogram,Medium
+P013,D011,2025-05-26,04:44,Clinic A,Z12,Blood Panel,Medium

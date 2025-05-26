@@ -1,0 +1,11 @@
+Patient ID,Provider ID,Date,Time,Location,Diagnosis,Type of service
+P008,D011,2025-05-26,04:44,Clinic A,N40,Early refill
+P016,D015,2025-05-26,04:44,Clinic B,R07,High-cost opioid
+P010,D015,2025-05-26,04:44,Clinic A,R51,Mammogram
+P006,D011,2025-05-26,04:44,Clinic B,J18,Chest CT
+P002,D008,2025-05-26,04:44,Hospital X,F03,High-cost opioid
+P002,D011,2025-05-26,04:44,Hospital X,E11,Neurological Exam
+P004,D015,2025-05-26,04:44,Clinic A,R07,Colonoscopy
+P009,D015,2025-05-26,04:44,Clinic A,I10,Cognitive Test
+P006,D004,2025-05-26,04:44,Hospital X,R07,Multiple pharmacies same day
+P013,D011,2025-05-26,04:44,Clinic B,R51,Duplicate prescription

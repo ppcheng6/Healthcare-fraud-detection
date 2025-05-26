@@ -1,0 +1,34 @@
+Patient ID,Provider ID,Date,Time,Location,Diagnosis,Type of service
+P008,D013,2025-05-26,04:44,Clinic B,E11,Multiple pharmacies same day
+P007,D002,2025-05-26,04:44,Clinic A,Z12,Blood Panel
+P005,H001,2025-05-26,04:44,Hospital X,Z00,Portable oxygen
+P012,D008,2025-05-26,04:44,Hospital X,Z00,Unbundled panel
+P012,D011,2025-05-26,04:44,Clinic A,F03,High-cost genetic test
+P006,D005,2025-05-26,04:44,Clinic B,Z00,Unbundled panel
+P003,D007,2025-05-26,04:44,Hospital X,R07,Colonoscopy
+P012,D014,2025-05-26,04:44,Clinic B,J18,High-cost genetic test
+P001,D009,2025-05-26,04:44,Hospital X,N40,Brain scan
+P008,D014,2025-05-26,04:44,Clinic A,R07,Colonoscopy
+P006,D006,2025-05-26,04:44,Clinic B,R51,Mammogram
+P012,D006,2025-05-26,04:44,Clinic A,F03,X-Ray
+P003,D010,2025-05-26,04:44,Clinic A,N40,Transport without destination log
+P001,D014,2025-05-26,04:44,Clinic B,R07,Power wheelchair
+P007,D008,2025-05-26,04:44,Hospital X,I10,Cognitive Test
+P002,D009,2025-05-26,04:44,Clinic A,J18,Chest CT
+P011,D003,2025-05-26,04:44,Hospital X,N40,Respiratory assist device
+P006,D005,2025-05-26,04:44,Clinic B,I10,Daily nurse visits
+P013,D008,2025-05-26,04:44,Hospital X,R51,Mammogram
+P011,D010,2025-05-26,04:44,Clinic A,Z12,Blood Panel
+P014,D010,2025-05-26,04:44,Clinic B,R07,Respiratory assist device
+P014,D015,2025-05-26,04:44,Clinic A,Z00,Blood Panel
+P006,D007,2025-05-26,04:44,Clinic A,M54,Multiple pickups
+P016,D015,2025-05-26,04:44,Clinic A,M54,Repeated orthotics
+P015,D007,2025-05-26,04:44,Clinic A,J18,Portable oxygen
+P012,D013,2025-05-26,04:44,Clinic B,E11,Non-emergency transport labeled as emergency
+P010,D014,2025-05-26,04:44,Hospital X,J18,Repeated orthotics
+P011,D014,2025-05-26,04:44,Hospital X,R51,Duplicate prescription
+P003,D010,2025-05-26,04:44,Clinic A,F03,X-Ray
+P013,D010,2025-05-26,04:44,Hospital X,R51,Non-emergency transport labeled as emergency
+P008,H001,2025-05-26,04:44,Clinic B,I10,Cognitive Test
+P008,D013,2025-05-26,04:44,Hospital X,R51,Mammogram
+P015,D006,2025-05-26,04:44,Clinic A,I10,Round-trip on same day
