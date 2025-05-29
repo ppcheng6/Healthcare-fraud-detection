@@ -73,6 +73,8 @@ streamlit run app.py
 
 ### Contact information:
 
-- email: gowrilakshmi2323@gmail.com
-- discord username: gowry
-- telegram username: @ML10269
+- Email: gowrilakshmi2323@gmail.com
+- Discord username: gowry
+- Telegram username: @ML10269
+- Please contact me on Discord or Telegram
+
