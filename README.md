@@ -71,10 +71,5 @@ streamlit run app.py
 - The app depends on the `rule_engine.py`, `rules.yaml` and `tier2_comparator.py` modules to perform fraud evaluations.
 ---
 
-### Contact information:
 
-- Email: gowrilakshmi2323@gmail.com
-- Discord username: gowry
-- Telegram username: @ML10269
-- Please contact me on Discord or Telegram
 
