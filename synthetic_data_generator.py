@@ -289,6 +289,5 @@ def process_rules(rules, tier_label):
 
 # Process Tier 1 and Tier 2 rules
 process_rules(rules['tier1'], "Tier1")
-process_rules(rules['tier2'], "Tier2")
 
 print("Data generation completed. Files saved in 'synthetic data' folder.")

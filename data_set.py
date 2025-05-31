@@ -61,10 +61,10 @@ locations = ['Clinic A', 'Clinic B', 'Hospital X']
 # ========= Datasets for Eligibility and Presence Checks =========
 
 absent_datasets = {
-    "revoked_beneficiaries": {"P012"},   # Patients whose benefits have been revoked
+    "revoked_beneficiaries": {"P001", "P012"},   # Patients whose benefits have been revoked
     "deceased_patients": {"P015"},             # Patients reported as deceased
     "revoked_providers": {"D013"},       # Providers whose license or credential has been revoked
-    "absent_patients": {"P014"},         # Patients not recorded as present in any logs
+    "absent_patients": {"P001", "P014"},         # Patients not recorded as present in any logs
     "absent_providers": {"D011"}               # Providers not recorded as present
 }
 

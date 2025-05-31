@@ -1,170 +1,80 @@
 tier1:
-    - name: service for revoked benefits
-      description: Service for patient with revoked insurance benefits
-      type: revoked_check
-      field: patient_id
-      dataset: revoked_beneficiaries
-      category: 1.Ineligible Beneficiaries
-      
-    - name: service for deceased patient
-      description: Service for deceased patient
-      type: deceased_check
-      field: patient_id
-      dataset: deceased_patients
-      category: 1.Ineligible Beneficiaries
-      
-    - name: service for absent/not-present patient
-      description: Service for absent/not-present patient
-      type: absent_check
-      field: patient_id
-      dataset: absent_patients
-      category: 1.Ineligible Beneficiaries
-      
-    - name: Service by provider with revoked license
-      description: Service by provider with revoked license
-      type: revoked_provider_check
-      field: provider_id
-      dataset: revoked_providers
-      category: 2.Ineligible or Unauthorized Providers
-      
-    - name: Service by dead or absent provider
-      description: Service by dead or absent provider
-      type: absent_provider_check
-      field: provider_id
-      dataset: absent_providers
-      category: 2.Ineligible or Unauthorized Providers
-      
-    - name: Provider (e.g. nurse) not authorized for  service
-      description: Provider not authorized to perform service type
-      type: provider_service_check
-      category: 2.Ineligible or Unauthorized Providers
-      
-    - name: service when patient and provider not present at same time
-      description: Patient and provider not present at the same time
-      type: co_presence_check
-      category: 3.No Co-Presence or Phantom Service
-      
-    - name: service when no service was provided
-      description: Claim submitted when no service was actually provided
-      type: service_evidence_check
-      category: 3.No Co-Presence or Phantom Service
-      
-    - name: service at multiple locations at same time frame
-      description: Provider logs services at multiple locations during the same time window
-      type: location_time_check
-      threshold_minutes: 60
-      category: 5.Time or Location Impossibilities
-      
-    - name: impossible 1-hour service for 20 patients in one day 
-      description: Provider claims services for 20+ patients in one hour
-      type: daily_volume_check
-      threshold: 20
-      time_window_minutes: 1440
-      category: 5.Time or Location Impossibilities
-      
-tier2:
-    - name: Duplicate billing for same service/supply/test
-      description: Duplicate billing for same service/supply/test
-      type: duplicate_service_check
-      time_window_days: 1
-      category: 4.Service Duplication
-      
-    - name: service for additional days
-      description: Claiming for more service days than required
-      type: extra_day_billing_check
-      category: 4.Service Duplication
-      
-    - name: service for multiple services at the same time frame
-      description: Multiple services overlapping in time for same provider
-      type: overlap_service_check
-      category: 5.Time or Location Impossibilities
-      
-    - name: service for higher value service than actually provided
-      description: Service billed at a higher value than actually performed
-      type: upcoding_check
-      category: 6.Service Value Manipulation
-      
-    - name: Upcoding by provider
-      description: Contractor bills for inappropriate service value
-      type: contractor_upcoding_check
-      category: 6.Service Value Manipulation
-      
-    - name: Contractor service for higher value/inappropriate service
-      description: Service value code manipulated to increase payout
-      type: value_manipulation_check
-      category: 6.Service Value Manipulation
-      
-    - name: service for unnecessary lab tests
-      description: Unnecessary lab tests ordered for patient
-      type: unnecessary_test_check
-      category: 7.Medically Unnecessary Services
-      
-    - name: service for multiple unnecessary services/tests
-      description: Multiple imaging services ordered with no justification
-      type: redundant_test_check
-      category: 7.Medically Unnecessary Services
-      
-    - name: Fraudulent service at request of primary provider
-      description: Fraudulent service provided at request of another provider
-      type: referral_collusion_check
-      category: 8.Fraud in Collaboration
-      
-    - name: Kickback payment schemes involving providers/patients
-      description: Kickback or reward schemes detected between providers
-      type: pattern_match_check
-      category: 8.Fraud in Collaboration
-      
-    - name: Ambulance service fraud
-      description: Implausible or repeated ambulance charges
-      type: sector_specific_check
-      params:
-        sector: ambulance
-      category: 9.Sector-Specific Fraud
-      
-    - name: Durable Medical Equipment (DME) supplier fraud
-      description: Excessive or fraudulent durable medical equipment orders
-      type: sector_specific_check
-      params:
-        sector: dme
-      category: 9.Sector-Specific Fraud
-      
-    - name: Pharmacy prescription fraud
-      description: Invalid or redundant prescriptions submitted
-      type: sector_specific_check
-      params:
-        sector: pharmacy
-      category: 9.Sector-Specific Fraud
-      
-    - name: Laboratory tests fraud
-      description: Invalid or repeated unnecessary lab test claims
-      type: sector_specific_check
-      params:
-        sector: lab
-      category: 9.Sector-Specific Fraud
-      
-    - name: Imaging facilities fraud
-      description: Unwarranted or inflated imaging test claims
-      type: sector_specific_check
-      params:
-        sector: imaging
-      category: 9.Sector-Specific Fraud
-      
-    - name: Home health (Home-bound status fraud)
-      description: Patient falsely claimed as home-bound
-      type: homebound_check
-      category: 9.Sector-Specific Fraud
-      
-    - name: Hospital fraud
-      description: Hospital-level claim manipulation
-      type: hospital_behavior_check
-      category: 10.Institutional Provider Fraud
-      
-    - name: Nursing home fraud
-      description: Improper claims from nursing home providers
-      type: nursing_home_check
-      category: 10.Institutional Provider Fraud
-      
-    - name: Telehealth service fraud
-      description: Fake or misrepresented telehealth service
-      type: telehealth_service_check 
-      category: 10.Institutional Provider Fraud
+  - name: service for revoked benefits
+    description: Service for patient with revoked insurance benefits
+    type: revoked_check
+    field: patient_id
+    dataset: revoked_beneficiaries
+    category: 1.Ineligible Beneficiaries
+    indicator: "🚫 Insurance mismatch: Patient ID found in revoked beneficiary list (+0.30)"
+
+  - name: service for deceased patient
+    description: Service for deceased patient
+    type: deceased_check
+    field: patient_id
+    dataset: deceased_patients
+    category: 1.Ineligible Beneficiaries
+    indicator: "🪦 Patient status: Claim submitted for deceased individual (+0.35)"
+
+  - name: service for absent/not-present patient
+    description: Service for absent/not-present patient
+    type: absent_check
+    field: patient_id
+    dataset: absent_patients
+    category: 1.Ineligible Beneficiaries
+    indicator: "👤 Absence flag: Patient marked absent during service date (+0.28)"
+
+  - name: Service by provider with revoked license
+    description: Service by provider with revoked license
+    type: revoked_provider_check
+    field: provider_id
+    dataset: revoked_providers
+    category: 2.Ineligible or Unauthorized Providers
+    indicator: "🚫 License revoked: Provider listed in revoked providers registry (+0.33)"
+
+  - name: Service by dead or absent provider
+    description: Service by dead or absent provider
+    type: absent_provider_check
+    field: provider_id
+    dataset: absent_providers
+    category: 2.Ineligible or Unauthorized Providers
+    indicator: "🪦 Provider status: Claim submitted by deceased or absent provider (+0.30)"
+
+  - name: Provider (e.g. nurse) not authorized for  service
+    description: Provider not authorized to perform service type
+    type: provider_service_check
+    category: 2.Ineligible or Unauthorized Providers
+    indicator: "🔒 Authorization issue: Provider lacks authorization for billed service (+0.27)"
+
+  - name: service when patient and provider not present at same time
+    description: Patient and provider not present at the same time
+    type: co_presence_check
+    category: 3.No Co-Presence or Phantom Service
+    indicator: "📍 Co-presence conflict: No co-location record of patient and provider (+0.25)"
+
+  - name: service when no service was provided
+    description: Claim submitted when no service was actually provided
+    type: service_evidence_check
+    category: 3.No Co-Presence or Phantom Service
+    indicator: "🕳️ Phantom claim: No evidence of service despite billing (+0.40)"
+
+  - name: service at multiple locations at same time frame
+    description: Provider logs services at multiple locations during the same time window
+    type: location_time_check
+    threshold_minutes: 60
+    category: 5.Time or Location Impossibilities
+    indicator: "📍 Location mismatch: Provider recorded at two sites 60+ miles apart (+0.25)"
+    
+  - name: service for multiple services at the same time frame
+    description: Multiple services overlapping in time for same provider
+    type: overlap_service_check
+    category: 5.Time or Location Impossibilities
+    indicator: "🕒 Overlapping time: Two services billed within same hour by provider (+0.22)"    
+
+  - name: impossible 1-hour service for 20 patients in one day 
+    description: Provider claims services for 20+ patients in one hour
+    type: daily_volume_check
+    threshold: 20
+    time_window_minutes: 1440
+    category: 5.Time or Location Impossibilities
+    indicator: "📈 Volume spike: Over 20 patients claimed in 60-minute window (+0.32)"
+

@@ -1,0 +1,11 @@
+{
+    "Patient ID": "P001",
+    "Provider ID": "D001",
+    "Date": "2025-05-31",
+    "Time": "23:14:17",
+    "Location": "Clinic A",
+    "Diagnosis": "J18",
+    "Type of service": "Chest CT",
+    "fraud_score": 0.83,
+    "fraud_alerts": "\ud83d\udeab Insurance mismatch: Patient ID found in revoked beneficiary list (+0.30); \ud83d\udc64 Absence flag: Patient marked absent during service date (+0.28); \ud83d\udccd Co-presence conflict: No co-location record of patient and provider (+0.25)"
+}

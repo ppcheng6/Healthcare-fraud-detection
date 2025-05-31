@@ -2,7 +2,7 @@ import pandas as pd
 import json
 from datetime import datetime
 from rule_engine import load_rules, evaluate_rules  # from earlier code
-from tier2_comparator import run_tier2_checks       # optional: add to rule_engine if combined
+
 
 def evaluate_claim_and_output(claim_row, history_df, rules, provider_role="doctor"):
     # Step 1: Tier 1 & Tier 2 RBA evaluation

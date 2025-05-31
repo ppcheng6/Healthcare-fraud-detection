@@ -4,6 +4,7 @@ from datetime import datetime, timedelta
 from collections import Counter
 import random
 from data_set import *
+import re
 
 evidence_logs = pd.read_csv("data/evidence_logs.csv")
 presence_logs = pd.read_csv("data/presence_logs.csv")
@@ -12,8 +13,9 @@ telehealth_presence_logs = pd.read_csv("data/telehealth_presence_logs.csv")
 # ==========================
 # Load rules from a YAML file
 # ==========================
-def load_rules(path='rules.yaml'):
-    with open(path) as file:
+
+def load_rules(path='rules.yaml', encoding='utf-8'):
+    with open(path, 'r', encoding=encoding) as file:
         return yaml.safe_load(file)
 
 def lookup(field_value, dataset):
@@ -655,136 +657,62 @@ def evaluate_rules(current_row, history_df, rules, provider_role="doctor", evide
         if rule['type'] == 'revoked_check':
             field = current_row.get("Patient ID") if 'patient' in rule['field'] else current_row.get("Provider ID")
             if lookup(field, rule['dataset']):
-                alerts.append(f"[Tier 1, 1.Ineligible Beneficiarie] {rule['name']}")
+                alerts.append(f"{rule['indicator']}")
                 
         elif rule['type'] == 'deceased_check':
             field = current_row.get("Patient ID") if 'patient' in rule['field'] else current_row.get("Provider ID")
             if lookup(field, rule['dataset']):
-                alerts.append(f"[Tier 1, 1.Ineligible Beneficiaries] {rule['name']}")   
+                alerts.append(f"{rule['indicator']}")  
                 
         elif rule['type'] == 'absent_check':
             field = current_row.get("Patient ID") if 'patient' in rule['field'] else current_row.get("Provider ID")
             if lookup(field, rule['dataset']):
-                alerts.append(f"[Tier 1, 1.Ineligible Beneficiaries] {rule['name']}")                  
+                alerts.append(f"{rule['indicator']}")                  
 
         elif rule['type'] == 'revoked_provider_check':
             field = current_row.get("Patient ID") if 'patient' in rule['field'] else current_row.get("Provider ID")
             if lookup(field, rule['dataset']):
-                alerts.append(f"[Tier 1, 2.Ineligible or Unauthorized Providers] {rule['name']}")
+                alerts.append(f"{rule['indicator']}")
                 
         elif rule['type'] == 'absent_provider_check':
             field = current_row.get("Patient ID") if 'patient' in rule['field'] else current_row.get("Provider ID")
             if lookup(field, rule['dataset']):
-                alerts.append(f"[Tier 1, 2.Ineligible or Unauthorized Providers] {rule['name']}")                
+                alerts.append(f"{rule['indicator']}")                
 
         elif rule['type'] == 'provider_service_check':
             if provider_service_check(current_row['Type of service'], provider_roles.get(current_row['Provider ID'], ""), allowed_roles):
-                alerts.append(f"[Tier 1, 2.Ineligible or Unauthorized Providers] {rule['name']}")
+                alerts.append(f"{rule['indicator']}")
 
         elif rule['type'] == 'co_presence_check':
-            if random.random() < 0.8:
+            if random.random() < 0.5:
                 presence_logs.loc[len(presence_logs)] = current_row
             
             if presence_logs is not None and co_presence_check(current_row["Patient ID"], current_row["Provider ID"],
                                                                current_row["Date"], current_row["Time"],
                                                                presence_logs):
-                alerts.append(f"[Tier 1, 3.No Co-Presence or Phantom Service] {rule['name']}")
+                alerts.append(f"{rule['indicator']}")
 
         elif rule['type'] == 'service_evidence_check':
             if evidence_logs is not None and service_evidence_check(current_row["Patient ID"], current_row["Provider ID"],
                                                                     current_row["Type of service"], current_row["Date"],
                                                                     evidence_logs):
-                alerts.append(f"[Tier 1, 3.No Co-Presence or Phantom Service] {rule['name']}")
+                alerts.append(f"{rule['indicator']}")
 
         elif rule['type'] == 'location_time_check':
             if location_time_check(history_df, current_row, rule['threshold_minutes']):
-                alerts.append(f"[Tier 1, 5.Time or Location Impossibilities] {rule['name']}")
+                alerts.append(f"{rule['indicator']}")
 
         elif rule['type'] == 'daily_volume_check':
             if daily_volume_check(history_df, current_row, rule['threshold'], rule['time_window_minutes']):
-                alerts.append(f"[Tier 1, 5.Time or Location Impossibilities] {rule['name']}")
+                alerts.append(f"{rule['indicator']}")
+         
 
     if alerts:
-        return "Red", alerts
+        # Extract numbers using regex and sum them
+        total_score = sum(float(re.search(r'\(\+([\d.]+)\)', text).group(1)) for text in alerts)
+        return total_score, alerts
 
-    # Tier 2 Rules
-    for rule in rules['tier2']:
-        if rule['type'] == 'duplicate_service_check':
-            if duplicate_service_check(history_df, current_row, rule['time_window_days']):
-                alerts.append(f"[Tier 2, 4.Service Duplication] {rule['name']}")
-
-        elif rule['type'] == 'extra_day_billing_check':
-            if extra_day_billing_check(current_row["Patient ID"], current_row["Type of service"], history_df):
-                alerts.append(f"[Tier 2, 4.Service Duplication] {rule['name']}")
-
-        elif rule['type'] == 'overlap_service_check':
-            if overlap_service_check(current_row["Provider ID"], current_row["Date"], current_row["Time"], history_df):
-                alerts.append(f"[Tier 2, 5.Time or Location Impossibilities] {rule['name']}")
-
-        elif rule['type'] == 'upcoding_check':
-            current_row["value"] = "Low"
-
-            if upcoding_check(current_row["Diagnosis"], current_row["Type of service"], current_row["value"], cpt_value_map):
-                alerts.append(f"[Tier 2, 6.Service Value Manipulation] {rule['name']}")
-
-        elif rule['type'] == 'contractor_upcoding_check':
-            if contractor_upcoding_check(current_row["Provider ID"], current_row["Type of service"], contractor_scope_map):
-                alerts.append(f"[Tier 2, 6.Service Value Manipulation] {rule['name']}")
-
-        elif rule['type'] == 'value_manipulation_check':
-            if value_manipulation_check(current_row["Type of service"], float(current_row.get("billed_amount", 0)), standard_service_values):
-                alerts.append(f"[Tier 2, 6.Service Value Manipulation] {rule['name']}")
-
-        elif rule['type'] == 'unnecessary_test_check':
-            if unnecessary_test_check(current_row["Diagnosis"], current_row["Type of service"], diagnosis_service_map):
-                alerts.append(f"[Tier 2, 7.Medically Unnecessary Services] {rule['name']}")
-
-        elif rule['type'] == 'redundant_test_check':
-
-            if redundant_test_check(current_row["Patient ID"], current_row["Type of service"], current_row["Date"], current_row["Time"],  history_df):
-                alerts.append(f"[Tier 2, 7.Medically Unnecessary Services] {rule['name']}")
-
-        elif rule['type'] == 'referral_collusion_check':
-            if referral_collusion_check(current_row["Provider ID"], current_row.get("Referrer ID", ""), history_df):
-                alerts.append(f"[Tier 2, 8.Fraud in Collaboration] {rule['name']}")
-
-        elif rule['type'] == 'pattern_match_check':
-            if pattern_match_check(current_row, pattern_signatures):
-                alerts.append(f"[Tier 2, 8.Fraud in Collaboration] {rule['name']}")
-
-        elif rule['type'] == 'sector_specific_check':
-            if sector_specific_check(current_row["Type of service"],
-                                     provider_roles.get(current_row["Provider ID"], ""),
-                                     rule['params']["sector"],
-                                     known_sector_flags):
-                alerts.append(f"[Tier 2, 9.Sector-Specific Fraud] {rule['name']}")
-
-        elif rule['type'] == 'homebound_check':
-            if homebound_check(current_row["Patient ID"], history_df, homebound_registry):
-                alerts.append(f"[Tier 2, 9.Sector-Specific Fraud] {rule['name']}")
-
-        elif rule['type'] == 'hospital_behavior_check':
-            if hospital_behavior_check(current_row["Provider ID"], current_row["Location"],
-                                          current_row["Date"], history_df):
-                alerts.append(f"[Tier 2, 10.Institutional Provider Fraud] {rule['name']}")
-                
-        elif rule['type'] == 'nursing_home_check':
-            if sector_specific_check(service=current_row["Type of service"],
-                      provider_role=provider_roles.get(current_row["Provider ID"], ""),
-                      sector="home_health",
-                      known_flags=known_sector_flags):
-                alerts.append(f"[Tier 2, 10.Institutional Provider Fraud] {rule['name']}")
-
-        elif rule['type'] == 'telehealth_service_check':
-            if telehealth_co_presence_check(current_row["Patient ID"], current_row["Provider ID"],
-                                                               current_row["Date"], current_row["Time"],
-                                                               telehealth_presence_logs):
-                alerts.append(f"[Tier 2, 10.Institutional Provider Fraud] {rule['name']}")                
-
-    if alerts:
-        return "Yellow", alerts
-
-    return "Green", []
+    return 0, []
 
 
 
