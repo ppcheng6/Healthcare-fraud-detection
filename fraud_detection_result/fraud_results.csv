@@ -1,3 +1,0 @@
-Patient ID,Provider ID,Date,Time,Location,Diagnosis,Type of service,fraud_score,fraud_alerts
-P001,D001,2025-05-31,23:06:28,Clinic A,J18,Chest CT,0.83,🚫 Insurance mismatch: Patient ID found in revoked beneficiary list (+0.30); 👤 Absence flag: Patient marked absent during service date (+0.28); 📍 Co-presence conflict: No co-location record of patient and provider (+0.25)
-P001,D001,2025-05-31,23:14:17,Clinic A,J18,Chest CT,0.83,🚫 Insurance mismatch: Patient ID found in revoked beneficiary list (+0.30); 👤 Absence flag: Patient marked absent during service date (+0.28); 📍 Co-presence conflict: No co-location record of patient and provider (+0.25)

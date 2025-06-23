@@ -14,6 +14,10 @@ telehealth_presence_logs = pd.read_csv("data/telehealth_presence_logs.csv")
 # Load rules from a YAML file
 # ==========================
 
+def load_waste_abuse_rules(path='waste_abuse_rules.yaml', encoding='utf-8'):
+    with open(path, 'r', encoding=encoding) as f:
+        return yaml.safe_load(f)
+
 def load_rules(path='rules.yaml', encoding='utf-8'):
     with open(path, 'r', encoding=encoding) as file:
         return yaml.safe_load(file)
@@ -25,6 +29,10 @@ def lookup(field_value, dataset):
 def status_check(field_value, dataset):
     # Simulated external real-time presence check
     return lookup(field_value, dataset)
+
+def check_order_matches_diagnosis(order, diagnosis, diagnosis_service_map):
+    valid_orders = diagnosis_service_map.get(diagnosis, [])
+    return order in valid_orders
 
 def provider_service_check(service, provider_role, allowed_roles):
     """
@@ -387,7 +395,10 @@ def unnecessary_test_check(diagnosis, service, diagnosis_service_map):
     Returns:
         bool: True if the service is unnecessary for the diagnosis (i.e., suspicious), False if appropriate.
     """
+    
     allowed_services = diagnosis_service_map.get(diagnosis, [])
+    if allowed_services is None:
+        return False  # Unknown diagnosis, can't determine — assume valid
 
     return service not in allowed_services
 
@@ -433,31 +444,7 @@ def redundant_test_check(patient_id, service, date_str, time_str, history_df, wi
     return not within_window.empty
 
 
-def referral_collusion_check(primary_provider_id, referrer_id, history_df, referral_threshold=5):
-    """
-    Checks if a primary provider frequently refers to the same secondary provider,
-    which may indicate fraudulent collusion or kickback arrangements.
-
-    Parameters:
-        primary_provider_id (str): ID of the provider performing the service.
-        referrer_id (str): ID of the referring provider.
-        history_df (DataFrame): Historical claims data.
-        referral_threshold (int): Max allowable repeated referrals to the same provider.
-
-    Returns:
-        bool: True if suspicious referral pattern detected, False otherwise.
-    """
-    if not referrer_id:
-        return False  # No referrer recorded, nothing to check
-
-    referral_records = history_df[
-        (history_df["Provider ID"] == primary_provider_id) &
-        (history_df["Provider ID"] == referrer_id)
-    ]
-
-    return referral_records.shape[0] >= referral_threshold
-
-def pattern_match_check(row, pattern_signatures):
+def kickback_check(row, pattern_signatures):
     """
     Matches the current service record against predefined fraud pattern signatures.
 
@@ -484,54 +471,24 @@ def pattern_match_check(row, pattern_signatures):
             return True
     return False
 
-def sector_specific_check(service, provider_role, sector, known_flags=None):
+def sector_specific_check(request_service, referral_service, sector):
     """
-    Evaluates if the service is flagged as suspicious within a specific healthcare sector.
-
-    Parameters:
-        service (str): The billed service (e.g., 'Oxygen Delivery', 'Wheelchair', 'MRI').
-        provider_role (str): Role or type of the provider (e.g., 'ambulance', 'pharmacist').
-        sector (str): Target fraud sector ('ambulance', 'dme', 'pharmacy', 'lab', 'imaging').
-        known_flags (dict): Mapping of sectors to suspicious services or roles.
-
+    Compares requested and referral services.
+    
     Returns:
-        bool: True if the service is suspicious for the given sector, False otherwise.
+        - False if the services are the same (no issue).
+        - True if referral is different in a suspicious way (escalated, mismatched).
     """
-    default_flags = {
-        "ambulance": ["Multiple pickups", "No transport log", "Round-trip on same day"],
-        "dme": ["Power wheelchair", "Respiratory assist device", "Portable oxygen"],
-        "pharmacy": ["High-cost opioid", "Overlapping prescriptions"],
-        "lab": ["Unbundled panel", "Duplicate blood work"],
-        "imaging": ["Repeat MRI", "Non-standard billing"],
-        "home_health": ["Daily nurse visits", "Extended hours without notes"]
-    }
 
-    sector_services = known_flags.get(sector, default_flags.get(sector, []))
+    # Normalize both services
+    request = request_service.strip().lower()
+    referral = referral_service.strip().lower()
 
-    return service in sector_services or provider_role.lower() == sector.lower()
+    # If the referral is the same as the request, it's not suspicious
+    if request == referral:
+        return False
 
-def homebound_check(patient_id, history_df, homebound_registry=None):
-    """
-    Checks if a patient is eligible for home health services by verifying their homebound status.
-
-    Parameters:
-        patient_id (str): The ID of the patient being billed for home health.
-        history_df (DataFrame): Full history of services, diagnoses, and patient info.
-        homebound_registry (set or list): Optional set of verified homebound patient IDs.
-
-    Returns:
-        bool: True if patient is NOT homebound but receiving home health services (suspicious), False otherwise.
-    """
-    if homebound_registry is not None:
-        return patient_id not in homebound_registry
-
-    # If no registry, simulate with diagnosis or visit history (fallback logic)
-    # Patients with regular clinic/hospital visits likely aren't homebound
-    recent_visits = history_df[
-        (history_df["Patient ID"] == patient_id) &
-        (history_df["Location"].str.contains("Clinic|Hospital", case=False, na=False))
-    ]
-    return recent_visits.shape[0] >= 10  # Visited facility at least twice recently → suspicious
+    return True
 
 def hospital_behavior_check(provider_id, location, date, history_df, thresholds=None):
     """
@@ -691,13 +648,13 @@ def evaluate_rules(current_row, history_df, rules, provider_role="doctor", evide
                                                                current_row["Date"], current_row["Time"],
                                                                presence_logs):
                 alerts.append(f"{rule['indicator']}")
-
+        
         elif rule['type'] == 'service_evidence_check':
             if evidence_logs is not None and service_evidence_check(current_row["Patient ID"], current_row["Provider ID"],
                                                                     current_row["Type of service"], current_row["Date"],
                                                                     evidence_logs):
                 alerts.append(f"{rule['indicator']}")
-
+        
         elif rule['type'] == 'location_time_check':
             if location_time_check(history_df, current_row, rule['threshold_minutes']):
                 alerts.append(f"{rule['indicator']}")
@@ -705,6 +662,76 @@ def evaluate_rules(current_row, history_df, rules, provider_role="doctor", evide
         elif rule['type'] == 'daily_volume_check':
             if daily_volume_check(history_df, current_row, rule['threshold'], rule['time_window_minutes']):
                 alerts.append(f"{rule['indicator']}")
+                
+        elif rule['type'] == 'order_diagnosis_check':
+            if not check_order_matches_diagnosis(current_row.get("Order", ""), current_row.get("Diagnosis", ""), diagnosis_service_map):
+                alerts.append(f"{rule['indicator']}")
+     
+    
+        elif rule['type'] == 'duplicate_service_check':
+            if duplicate_service_check(history_df, current_row, rule['time_window_days']):
+                alerts.append(f"{rule['indicator']}")
+
+        elif rule['type'] == 'extra_day_billing_check':
+            if extra_day_billing_check(current_row["Patient ID"], current_row["Type of service"], history_df):
+                alerts.append(f"{rule['indicator']}")
+
+        elif rule['type'] == 'overlap_service_check':
+            if overlap_service_check(current_row["Provider ID"], current_row["Date"], current_row["Time"], history_df):
+                alerts.append(f"{rule['indicator']}")
+
+        
+        elif rule['type'] == 'upcoding_check':
+            current_row["value"] = "Low"
+
+            if upcoding_check(current_row["Diagnosis"], current_row["Type of service"], current_row["value"], cpt_value_map):
+                alerts.append(f"{rule['indicator']}")
+        
+        elif rule['type'] == 'contractor_upcoding_check':
+            if contractor_upcoding_check(current_row["Provider ID"], current_row["Type of service"], contractor_scope_map):
+                alerts.append(f"{rule['indicator']}")
+
+        elif rule['type'] == 'value_manipulation_check':
+            if value_manipulation_check(current_row["Type of service"], float(current_row.get("billed_amount", 0)), standard_service_values):
+                alerts.append(f"{rule['indicator']}")
+
+        elif rule['type'] == 'unnecessary_test_check':
+            if unnecessary_test_check(current_row["Diagnosis"], current_row["Type of service"], diagnosis_service_map):
+                alerts.append(f"{rule['indicator']}")
+
+        elif rule['type'] == 'redundant_test_check':
+
+            if redundant_test_check(current_row["Patient ID"], current_row["Type of service"], current_row["Date"], current_row["Time"],  history_df):
+                alerts.append(f"{rule['indicator']}")
+
+
+        elif rule['type'] == 'kickback_check':
+            if kickback_check(current_row, pattern_signatures):
+                alerts.append(f"{rule['indicator']}")
+
+        elif rule['type'] == 'sector_specific_check1':
+            if current_row["Order_service"]:
+                if sector_specific_check(current_row["Type of service"],
+                                         current_row["Vendor's service"],
+                                         rule['params']["sector"]):
+                    alerts.append(f"{rule['indicator']}")
+
+
+        #elif rule['type'] == 'hospital_behavior_check':
+        #    if hospital_behavior_check(current_row["Provider ID"], current_row["Location"],
+        #                                  current_row["Date"], history_df):
+        #        alerts.append(f"{rule['indicator']}")
+                
+        #elif rule['type'] == 'nursing_home_check':
+        #    if nursing_home_check(service=current_row["Type of service"],
+        #              provider_role=provider_roles.get(current_row["Provider ID"], "")):
+        #        alerts.append(f"{rule['indicator']}")
+
+        #elif rule['type'] == 'telehealth_service_check':
+        #    if telehealth_co_presence_check(current_row["Patient ID"], current_row["Provider ID"],
+        #                                                       current_row["Date"], current_row["Time"],
+        #                                                       telehealth_presence_logs):
+        #        alerts.append(f"{rule['indicator']}")                
          
 
     if alerts:
@@ -713,6 +740,85 @@ def evaluate_rules(current_row, history_df, rules, provider_role="doctor", evide
         return total_score, alerts
 
     return 0, []
+
+def evaluate_waste_abuse(current_row, history_df, rules):
+    waste_score = 0
+    abuse_score = 0
+    waste_alerts = []
+    abuse_alerts = []
+
+    # WASTE RULES
+    for rule in rules.get("waste", []):
+        condition = rule["condition"]
+
+        if condition == "duplicate_test":
+            recent = history_df[
+                (history_df["Patient ID"] == current_row["Patient ID"]) &
+                (history_df["Type of service"].isin(rule["params"]["service_list"])) &
+                (pd.to_datetime(history_df["Date"]) >= pd.to_datetime(current_row["Date"]) - pd.Timedelta(days=rule["params"]["window_days"]))
+            ]
+            if not recent.empty:
+                waste_score += rule["score"]
+                waste_alerts.append(rule["indicator"])
+
+        elif condition == "exceeds_pt_sessions":
+            pt = history_df[
+                (history_df["Patient ID"] == current_row["Patient ID"]) &
+                (history_df["Type of service"] == "Physical Therapy")
+            ]
+            if pt.shape[0] > rule["params"]["threshold"]:
+                waste_score += rule["score"]
+                waste_alerts.append(rule["indicator"])
+
+        elif condition in ["redundant_screening", "excessive_lab_panels", "frequent_xray", "repeated_vitals", "unnecessary_followups"]:
+            recent = history_df[
+                (history_df["Patient ID"] == current_row["Patient ID"]) &
+                (history_df["Type of service"].isin(rule["params"]["service_list"])) &
+                (pd.to_datetime(history_df["Date"]) >= pd.to_datetime(current_row["Date"]) - pd.Timedelta(days=rule["params"]["window_days"]))
+            ]
+            if not recent.empty:
+                waste_score += rule["score"]
+                waste_alerts.append(rule["indicator"])
+
+    # ABUSE RULES
+    for rule in rules.get("abuse", []):
+        condition = rule["condition"]
+
+        if condition == "upcoding_modifier":
+            if "modifiers" in current_row:
+                used = set(current_row["modifiers"])
+                if any(mod in used for mod in rule["params"]["modifiers"]):
+                    abuse_score += rule["score"]
+                    abuse_alerts.append(rule["indicator"])
+
+        elif condition == "high_cost_low_need":
+            dx = current_row.get("Diagnosis")
+            service = current_row.get("Type of service")
+            if service in rule["params"]["high_cost_services"] and dx in rule["params"]["excluded_diagnoses"]:
+                abuse_score += rule["score"]
+                abuse_alerts.append(rule["indicator"])
+
+        elif condition == "modifier_volume_abuse":
+            if "modifiers" in history_df.columns:
+                provider_mod_count = history_df[
+                    (history_df["Provider ID"] == current_row["Provider ID"]) &
+                    (history_df["Date"] == current_row["Date"])
+                ]["modifiers"].dropna().apply(lambda mods: len(mods) if isinstance(mods, list) else 0).sum()
+        
+                if provider_mod_count > rule["params"]["modifier_threshold"]:
+                    abuse_score += rule["score"]
+                    abuse_alerts.append(rule["indicator"])
+
+        elif condition == "excessive_referrals":
+            referrals = history_df[
+                (history_df["Provider ID"] == current_row["Provider ID"]) &
+                (pd.to_datetime(history_df["Date"]) >= pd.to_datetime(current_row["Date"]) - pd.Timedelta(days=rule["params"]["window_days"]))
+            ]
+            if referrals.shape[0] > rule["params"]["referral_threshold"]:
+                abuse_score += rule["score"]
+                abuse_alerts.append(rule["indicator"])
+
+    return waste_score, abuse_score, waste_alerts, abuse_alerts
 
 
 

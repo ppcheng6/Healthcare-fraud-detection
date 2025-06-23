@@ -1,3 +1,6 @@
 pandas
 streamlit
-pyyaml
+PyYAML
+numpy
+scikit-learn
+networkx

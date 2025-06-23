@@ -2,7 +2,7 @@
 
 ## Overview
 
-This PoC represents Tier 1 RBA logic only. Advanced fraud detection patterns and integrations (biometric, timestamp chaining, Tier 2) are part of protected IP not included in this demo.
+This PoC represents the enhanced Tier 1 RBA logic and AI detection for fraud, waste and abuse.
 
 When installed, the Fraud engine's fraud analysis is to be used to cross reference billing claims which are submitted later.
 
@@ -46,10 +46,10 @@ def check_claim_against_dataset(claim_id, dataset_registry):
    -  `rule_engine.py`                # Fraud detection rules and evaluation functions.
    -  `historical_data_generator.py`  # Generates historical claim datasets for context.
    -  `data_set.py`                   # Contains predefined datasets like patient IDs, providers, services, flags, etc.
-   -  `synthetic_data_generator.py`:  # Create valid and invalid datasets for all patterns of RBA
-   -  `rules.yaml`:                   # Define fraud pattern
-   
-
+   -  `synthetic_data_generator.py`:  # Create valid and invalid datasets for all patterns of RBA.
+   -  `ai_model.py`:                  # Defines and manages AI/ML model(s) for fraud, waste and abuse. 
+   -  `rules.yaml`:                   # Define fraud pattern.
+   -  `waste_abuse.yaml`:             # Define waste and abuse.
 
 ### Running the Generator
 
@@ -72,9 +72,7 @@ This will:
 
 ### Running the Streamlit app
 
-1. Ensure you have the historical data generated at `data/record_claims.csv` (use your data generator scripts if needed).
-
-2. Run the Streamlit app:
+Run the Streamlit app:
 ```bash
 streamlit run app.py
 ```
@@ -88,5 +86,5 @@ streamlit run app.py
 ### Notes
 - The `data_set.py`  contains the necessary lists (`patient_ids`, `provider_ids`, `locations`, `diagnoses`, `services`, etc).
 - The explanations for evidence_logs.csv, presence_logs.csv, telehealth_presence_logs.csv was contains in `data_set.py`.
-- The app depends on the `rule_engine.py`, `rules.yaml` and `tier2_comparator.py` modules to perform fraud evaluations.
+- The app depends on the `rule_engine.py`, `rules.yaml` and `waste_abuse_rules.yaml` modules to perform fraud, waste and abuse evaluations.
 ---

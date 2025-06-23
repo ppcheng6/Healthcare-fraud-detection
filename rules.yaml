@@ -78,3 +78,126 @@ tier1:
     category: 5.Time or Location Impossibilities
     indicator: "📈 Volume spike: Over 20 patients claimed in 60-minute window (+0.32)"
 
+  - name: service for order incompatible with diagnosis
+    description: Order incompatible with diagnosis
+    type: order_diagnosis_check
+    category: 6.Order incompatible with diagnosis
+    indicator: "⚠️ Incompatible diagnosis: Order is incompatible with the diagnosis (+0.31)"  
+
+  - name: Duplicate billing for same service/supply/test
+    description: Duplicate billing for same service/supply/test
+    type: duplicate_service_check
+    time_window_days: 1
+    category: 4.Service Duplication
+    indicator: "🔁 Duplicate detection: Identical procedure billed twice within 1 day (+0.20)"
+
+  - name: service for additional days
+    description: Claiming for more service days than required
+    type: extra_day_billing_check
+    category: 4.Service Duplication
+    indicator: "📅 Duration mismatch: Extra days billed beyond clinical necessity (+0.18)"
+
+
+  - name: service for higher value service than actually provided
+    description: Service billed at a higher value than actually performed
+    type: upcoding_check
+    category: 6.Service Value Manipulation
+    indicator: "📊 Upcoding: Lower-tier service documented, higher-tier billed (+0.24)"
+
+  - name: Upcoding by provider
+    description: Contractor bills for inappropriate service value
+    type: contractor_upcoding_check
+    category: 6.Service Value Manipulation
+    indicator: "🧾 Upcoding pattern: Provider historically overbills service levels (+0.26)"
+
+  - name: Contractor service for higher value/inappropriate service
+    description: Service value code manipulated to increase payout
+    type: value_manipulation_check
+    category: 6.Service Value Manipulation
+    indicator: "💰 Value manipulation: Claim value elevated via service code swap (+0.23)"
+
+  - name: service for unnecessary lab tests
+    description: Unnecessary lab tests ordered for patient
+    type: unnecessary_test_check
+    category: 7.Medically Unnecessary Services
+    indicator: "🧪 Unnecessary test: No clinical basis for ordered lab test (+0.19)"
+
+  - name: service for multiple unnecessary services/tests
+    description: Multiple imaging services ordered with no justification
+    type: redundant_test_check
+    category: 7.Medically Unnecessary Services
+    indicator: "🩻 Redundant imaging: Multiple overlapping scans without justification (+0.21)"
+
+  - name: Kickback payment schemes involving providers/patients
+    description: Kickback or reward schemes detected between providers
+    type: kickback_check
+    category: 8.Fraud in Collaboration
+    indicator: "💸 Kickback pattern: Payment flow suggests reward scheme (+0.27)"
+
+  - name: Ambulance service fraud
+    description: Implausible or repeated ambulance charges
+    type: sector_specific_check1
+    params:
+      sector: ambulance
+    category: 9.Sector-Specific Fraud
+    indicator: "🔁 Service mismatch: Inconsistency between requested and vendor's services (+0.24)"
+
+  - name: Durable Medical Equipment (DME) supplier fraud
+    description: Excessive or fraudulent durable medical equipment orders
+    type: sector_specific_check
+    params:
+      sector: dme
+    category: 9.Sector-Specific Fraud
+    indicator: "📦 DME excess: Inconsistency between requested  and vendor's services (+0.24)"
+
+  - name: Pharmacy prescription fraud
+    description: Invalid or redundant prescriptions submitted
+    type: sector_specific_check
+    params:
+      sector: pharmacy
+    category: 9.Sector-Specific Fraud
+    indicator: "💊 Prescription irregularity: Inconsistency between requested and vendor's services (+0.24)"
+
+  - name: Laboratory tests fraud
+    description: Invalid or repeated unnecessary lab test claims
+    type: sector_specific_check
+    params:
+      sector: lab
+    category: 9.Sector-Specific Fraud
+    indicator: "🧫 Lab misuse: Inconsistency between requested and vendor's services (+0.24)"
+
+  - name: Imaging facilities fraud
+    description: Unwarranted or inflated imaging test claims
+    type: sector_specific_check
+    params:
+      sector: imaging
+    category: 9.Sector-Specific Fraud
+    indicator: "🩻 Imaging abuse: Inconsistency between requested and vendor's services (+0.24)"
+
+  - name: Home health (Home-bound status fraud)
+    description: Patient falsely claimed as home-bound
+    type: sector_specific_check
+    params:
+      sector: home
+    category: 9.Sector-Specific Fraud
+    indicator: "🏠 Home-bound false claim: Inconsistency between requested and vendor's services (+0.24)"
+
+  - name: Hospital fraud
+    description: Hospital-level claim manipulation
+    type: hospital_behavior_check
+    category: 10.Institutional Provider Fraud
+    indicator: "🏥 Hospital overbilling: Institutional behavior inconsistent with patient data (+0.28)"
+
+  - name: Nursing home fraud
+    description: Improper claims from nursing home providers
+    type: nursing_home_check
+    category: 10.Institutional Provider Fraud
+    indicator: "👵 NH irregularity: Patterns of excessive billing from single nursing home (+0.26)"
+
+  - name: Telehealth service fraud
+    description: Fake or misrepresented telehealth service
+    type: telehealth_service_check 
+    category: 10.Institutional Provider Fraud
+    indicator: "📹 Telehealth mismatch: Fake call logs or sessions not recorded (+0.20)"
+    
+    

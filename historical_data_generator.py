@@ -6,9 +6,9 @@ from data_set import *  # Imports lists like patient_ids, provider_ids, diagnose
 # Function to generate a random datetime within the last `dhour` hours (default 24 hours)
 def random_datetime_within_last_hours(dhour=24):
     now = datetime.now()
-    past_24_hours = now - timedelta(hours=dhour)
-    # Generate a random number of seconds within the last 24 hours (86400 seconds)
-    random_dt = past_24_hours + timedelta(seconds=random.randint(0, 86400))
+    past_hours = now - timedelta(hours=dhour)
+    # Generate a random number of seconds within the last dhour
+    random_dt = past_hours + timedelta(seconds=random.randint(0, dhour*3600))
     return random_dt
 
 # Function to generate a single synthetic claim record
