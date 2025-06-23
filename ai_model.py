@@ -77,225 +77,142 @@ def kickback_scheme(df_, row):
     normalized_score = (score - min_score) / (max_score - min_score + 1e-6)
 
     return float(normalized_score)
-    # Copy original DataFrame to avoid side effects
-    df = df_.copy()
-
-    # Prepare and append the new row
-    row_ = {
-        'Patient ID': row['Patient ID'],
-        'Provider ID': row['Provider ID'],
-        'Date': pd.to_datetime(row['Date']),
-        'Time': row.get('Time', None),
-        'Location': row.get('Location', None),
-        'Diagnosis': row['Diagnosis'],
-        'Type of service': row['Type of service']
-    }
-
-    new_row_df = pd.DataFrame([row_])
-    df = pd.concat([df, new_row_df], ignore_index=True)
-
-    # Rename columns for fraud logic
-    df.rename(columns={
-        'Patient ID': 'patient_id',
-        'Provider ID': 'primary_provider_id',
-        'Diagnosis': 'pp_icd_code',
-        'Type of service': 'sp_cpt_code',
-        'Date': 'service_date'
-    }, inplace=True)
-
-    # Simulate 'secondary_provider_id'
-    provider_pool = df['primary_provider_id'].unique()
-    df['secondary_provider_id'] = df['primary_provider_id'].apply(
-        lambda x: np.random.choice([p for p in provider_pool if p != x]) if len(provider_pool) > 1 else x
-    )
-
-    # Request-referral compatibility (mock)
-    icd_cpt_mapping = {('ICD1', 'CPT1'), ('ICD2', 'CPT2'), ('ICD3', 'CPT3')}
-
-    # Kickback pattern risk score
-    pair_counts = df.groupby(['primary_provider_id', 'secondary_provider_id'])['patient_id'].nunique().reset_index()
-    pair_counts.columns = ['primary_provider_id', 'secondary_provider_id', 'unique_patient_count']
-    scaler = MinMaxScaler()
-    pair_counts['kickback_pattern_risk_score'] = scaler.fit_transform(pair_counts[['unique_patient_count']])
-    df = df.merge(pair_counts, on=['primary_provider_id', 'secondary_provider_id'], how='left')
-
-    # Request-referral consistency
-    df['request_referral_consistency_score'] = df[['pp_icd_code', 'sp_cpt_code']].apply(
-        lambda r: 1.0 if (r['pp_icd_code'], r['sp_cpt_code']) in icd_cpt_mapping else 0.0, axis=1
-    )
-
-    # Anomalous network score
-    G = nx.DiGraph()
-    G.add_edges_from(zip(df['primary_provider_id'], df['secondary_provider_id']))
-    centrality = nx.degree_centrality(G)
-    df['anomalous_provider_network_score'] = df['primary_provider_id'].map(centrality)
-
-    # Composite fraud signal
-    df['fraud_signal_raw'] = (
-        df['kickback_pattern_risk_score'] +
-        df['request_referral_consistency_score'] +
-        df['anomalous_provider_network_score']
-    )
-
-    # Compute dynamic threshold based on distribution
-    mean_score = df['fraud_signal_raw'].mean()
-    std_score = df['fraud_signal_raw'].std()
     
-    # Flag as fraud if significantly above mean (e.g., 2 std devs)
-    threshold = mean_score + 2 * std_score
-    df['is_kickback_fraud'] = df['fraud_signal_raw'] > threshold
-    
-    is_fraud = df.iloc[-1]['is_kickback_fraud']
-
-    # Return result for the last (new) row
-    score = df.iloc[-1]['fraud_signal_raw']
-    min_score = df['fraud_signal_raw'].min()
-    max_score = df['fraud_signal_raw'].max()
-    normalized_score = (score - min_score) / (max_score - min_score + 1e-6)
-    return float(normalized_score)
-
 
 def multiple_unnecessary_services(df_, row):
-    
     df = df_.copy()
-    # Prepare and append the new row
-    row_ = {
+
+    # Prepare new row
+    new_row = {
         'Patient ID': row['Patient ID'],
         'Provider ID': row['Provider ID'],
         'Date': pd.to_datetime(row['Date']),
-        'Time': row.get('Time', None),
-        'Location': row.get('Location', None),
+        'Time': row.get('Time'),
+        'Location': row.get('Location'),
         'Diagnosis': row['Diagnosis'],
         'Type of service': row['Type of service']
     }
 
-    new_row_df = pd.DataFrame([row_])
-    df = pd.concat([df, new_row_df], ignore_index=True)
-    
-    # Rename columns for consistency
-    df.rename(columns={
+    new_row_df = pd.DataFrame([new_row])
+    df_full = pd.concat([df, new_row_df], ignore_index=True)
+
+    # Rename columns
+    df_full.rename(columns={
         'Patient ID': 'patient_id',
         'Provider ID': 'provider_id',
         'Diagnosis': 'icd_code',
         'Type of service': 'cpt_code',
         'Date': 'service_date'
     }, inplace=True)
-        
-    # Count unique services per patient per day
-    df['unique_services_count'] = df.groupby(['patient_id', 'service_date'])['cpt_code'].transform('nunique')
-    
-    # Add synthetic service_count_per_day (could be derived or random for now)
-    df['service_count_per_day'] = df.groupby(['patient_id', 'service_date'])['cpt_code'].transform('count')
-    
-    
-    # Scale features
-    scaler = MinMaxScaler()
-    df['scaled_services_count'] = scaler.fit_transform(df[['unique_services_count']])
-    
-    # Anomaly detection using Isolation Forest
-    features = ['scaled_services_count', 'service_count_per_day']
-    clf = IsolationForest(contamination=0.5, random_state=42)
-    df['anomaly_score'] = clf.fit_predict(df[features])
-    
-    # Final fraud flag
-    df['is_unnecessary_services_fraud'] = df['anomaly_score'] == -1
-    
-    unnecessary_services_fraud = df.iloc[-1]['is_unnecessary_services_fraud']
-    #return bool(unnecessary_services_fraud)
-    
-    scores = clf.decision_function(df[features])
-    score = scores[-1]
-    normalized_score = (score - scores.min()) / (scores.max() - scores.min() + 1e-6)
-    return float(1 - normalized_score)
 
+    # Feature engineering
+    df_full['service_count'] = df_full.groupby(['patient_id', 'service_date'])['cpt_code'].transform('count')
+    df_full['unique_services_count'] = df_full.groupby(['patient_id', 'service_date'])['cpt_code'].transform('nunique')
+
+    # Extract features
+    features = df_full[['service_count', 'unique_services_count']].astype(float)
+
+    # Scale
+    scaler = MinMaxScaler()
+    features_scaled = scaler.fit_transform(features)
+
+    # Train only on historical data (excluding new row)
+    clf = IsolationForest(contamination=0.15, random_state=42)
+    clf.fit(features_scaled[:-1])  # exclude last row
+
+    # Score the new row
+    score = -clf.decision_function([features_scaled[-1]])[0]  # higher = more anomalous
+
+    # Map to [0, 1] with predefined min/max ranges
+    # You can use historical decision_function ranges for this
+    threshold_low = 0.1   # Normal
+    threshold_high = 0.6  # Very anomalous
+
+    if score <= threshold_low:
+        return 0.0  # Normal
+    elif score >= threshold_high:
+        return 1.0  # Very anomalous
+    else:
+        # Linear scale between thresholds
+        return (score - threshold_low) / (threshold_high - threshold_low)
     
 def unnecessary_lab_tests_completed(df_, row):
-    
+    import pandas as pd
+    import numpy as np
+    from sklearn.preprocessing import MinMaxScaler
+    from sklearn.ensemble import IsolationForest
+
     df = df_.copy()
-    # Prepare and append the new row
-    row_ = {
+
+    # Prepare new row
+    new_row = {
         'Patient ID': row['Patient ID'],
         'Provider ID': row['Provider ID'],
         'Date': pd.to_datetime(row['Date']),
-        'Time': row.get('Time', None),
-        'Location': row.get('Location', None),
+        'Time': row.get('Time'),
+        'Location': row.get('Location'),
         'Diagnosis': row['Diagnosis'],
         'Type of service': row['Type of service']
     }
 
-    new_row_df = pd.DataFrame([row_])
-    df = pd.concat([df, new_row_df], ignore_index=True)
-    
-    # Rename columns for consistency
-    df.rename(columns={
+    new_row_df = pd.DataFrame([new_row])
+    df_full = pd.concat([df, new_row_df], ignore_index=True)
+
+    # Rename columns
+    df_full.rename(columns={
         'Patient ID': 'patient_id',
         'Provider ID': 'provider_id',
         'Diagnosis': 'diagnosis_code',
         'Type of service': 'service_code',
         'Date': 'service_date'
     }, inplace=True)
-    
-    df['service_date'] = pd.to_datetime(df['service_date'])
-    
-    # Compute provider test volume rank
-    provider_volume = df['provider_id'].value_counts().rank(ascending=False).to_dict()
-    df['provider_test_volume_rank'] = df['provider_id'].map(provider_volume).astype(int)
-    
-    # Compute procedure-diagnosis compatibility score
 
-    df['procedure_diagnosis_compatibility_score'] = df.apply(
-        lambda row: compatible_map.get(
-            (row['diagnosis_code'], row['service_code']),
+    df_full['service_date'] = pd.to_datetime(df_full['service_date'])
+
+    # Provider volume rank
+    provider_rank = df_full['provider_id'].value_counts().rank(ascending=False).to_dict()
+    df_full['provider_test_volume_rank'] = df_full['provider_id'].map(provider_rank).astype(int)
+
+    # Compatibility score
+    df_full['procedure_diagnosis_compatibility_score'] = df_full.apply(
+        lambda r: compatible_map.get(
+            (r['diagnosis_code'], r['service_code']),
             np.round(np.random.uniform(0.1, 0.5), 2)
-        ),
-        axis=1
+        ), axis=1
     )
-    
-    # Compute is_test_in_guideline based on compatibility
-    df['is_test_in_guideline'] = (df['procedure_diagnosis_compatibility_score'] >= 0.6).astype(int)
-   
-    # Derive test frequency and recent test days
-    def derive_test_usage(row, df):
-        patient_id = row['patient_id']
-        service_code = row['service_code']
-        current_date = row['service_date']
-        
-        # Filter previous tests of the same type for the same patient before current date
-        past_tests = df[
-            (df['patient_id'] == patient_id) &
-            (df['service_code'] == service_code) &
-            (df['service_date'] < current_date)
+
+    # In-guideline flag
+    df_full['is_test_in_guideline'] = (df_full['procedure_diagnosis_compatibility_score'] >= 0.6).astype(int)
+
+    # Calculate test frequency and recency
+    def test_stats(r):
+        patient_id = r['patient_id']
+        service_code = r['service_code']
+        current_date = r['service_date']
+        past = df_full[
+            (df_full['patient_id'] == patient_id) &
+            (df_full['service_code'] == service_code) &
+            (df_full['service_date'] < current_date)
         ]
-        
-        # Frequency in the past 30 days
-        freq_30d = past_tests[
-            (past_tests['service_date'] >= current_date - pd.Timedelta(days=30))
-        ].shape[0]
-        
-        # Days since last same-type test
-        if not past_tests.empty:
-            most_recent_date = past_tests['service_date'].max()
-            recent_days = (current_date - most_recent_date).days
-        else:
-            recent_days = np.nan  # or a large number like 999 if needed
-        
+        freq_30d = past[past['service_date'] >= current_date - pd.Timedelta(days=30)].shape[0]
+        recent_days = (current_date - past['service_date'].max()).days if not past.empty else np.nan
         return pd.Series([freq_30d, recent_days])
 
-    
-    df[['test_frequency_30d', 'recent_test_same_type_days']] = df.apply(
-        lambda row: derive_test_usage(row, df), axis=1
+    df_full[['test_frequency_30d', 'recent_test_same_type_days']] = df_full.apply(
+        lambda row: test_stats(row), axis=1
     )
-    
-    # Feature Engineering
-    df['redundant_test_flag'] = (df['recent_test_same_type_days'] < 7).astype(int)
-    df['overused_provider_flag'] = (df['provider_test_volume_rank'] < 10).astype(int)
-    df['low_medical_justification'] = (df['procedure_diagnosis_compatibility_score'] < 0.3).astype(int)
-    
+
+    # Feature engineering
+    df_full['redundant_test_flag'] = (df_full['recent_test_same_type_days'] < 7).astype(int)
+    df_full['overused_provider_flag'] = (df_full['provider_test_volume_rank'] < 10).astype(int)
+    df_full['low_medical_justification'] = (df_full['procedure_diagnosis_compatibility_score'] < 0.3).astype(int)
+
     # Normalize test frequency
+    df_full['test_frequency_30d'] = df_full['test_frequency_30d'].fillna(0)
     scaler = MinMaxScaler()
-    df['scaled_test_frequency'] = scaler.fit_transform(df[['test_frequency_30d']])
-    
-    # Prepare features and run Isolation Forest
+    df_full['scaled_test_frequency'] = scaler.fit_transform(df_full[['test_frequency_30d']])
+
+    # Prepare feature set
     features = [
         'scaled_test_frequency',
         'redundant_test_flag',
@@ -303,17 +220,110 @@ def unnecessary_lab_tests_completed(df_, row):
         'low_medical_justification',
         'is_test_in_guideline'
     ]
-    
+
+    # Train Isolation Forest on existing data
+    clf = IsolationForest(contamination=0.15, random_state=42)
+    clf.fit(df_full[features][:-1])  # exclude the new row
+
+    # Score the new row
+    score = -clf.decision_function([df_full[features].iloc[-1]])[0]
+
+    # Map to [0, 1] range
+    threshold_low = 0.1   # Normal
+    threshold_high = 0.6  # Highly anomalous
+
+    if score <= threshold_low:
+        return 0.0
+    elif score >= threshold_high:
+        return 1.0
+    else:
+        return (score - threshold_low) / (threshold_high - threshold_low)
+
+    import pandas as pd
+    import numpy as np
+    from sklearn.preprocessing import MinMaxScaler
+    from sklearn.ensemble import IsolationForest
+
+    df = df_.copy()
+
+    # Append new observation
+    new_row = {
+        'Patient ID': row['Patient ID'],
+        'Provider ID': row['Provider ID'],
+        'Date': pd.to_datetime(row['Date']),
+        'Time': row.get('Time'),
+        'Location': row.get('Location'),
+        'Diagnosis': row['Diagnosis'],
+        'Type of service': row['Type of service']
+    }
+    df = pd.concat([df, pd.DataFrame([new_row])], ignore_index=True)
+
+    # Rename for consistency
+    df.rename(columns={
+        'Patient ID': 'patient_id',
+        'Provider ID': 'provider_id',
+        'Diagnosis': 'diagnosis_code',
+        'Type of service': 'service_code',
+        'Date': 'service_date'
+    }, inplace=True)
+    df['service_date'] = pd.to_datetime(df['service_date'])
+
+    # Provider test volume rank
+    provider_volume = df['provider_id'].value_counts().rank(ascending=False).to_dict()
+    df['provider_test_volume_rank'] = df['provider_id'].map(provider_volume).astype(int)
+
+    # Compatibility score (fallback to random if not found)
+    df['procedure_diagnosis_compatibility_score'] = df.apply(
+        lambda r: compatible_map.get(
+            (r['diagnosis_code'], r['service_code']),
+            np.round(np.random.uniform(0.1, 0.5), 2)
+        ), axis=1
+    )
+
+    # In-guideline flag
+    df['is_test_in_guideline'] = (df['procedure_diagnosis_compatibility_score'] >= 0.6).astype(int)
+
+    # Historical test frequency and recency
+    def test_usage(r):
+        past = df[
+            (df['patient_id'] == r['patient_id']) &
+            (df['service_code'] == r['service_code']) &
+            (df['service_date'] < r['service_date'])
+        ]
+        freq_30d = past[past['service_date'] >= r['service_date'] - pd.Timedelta(days=30)].shape[0]
+        recent_days = (r['service_date'] - past['service_date'].max()).days if not past.empty else np.nan
+        return pd.Series([freq_30d, recent_days])
+
+    df[['test_frequency_30d', 'recent_test_same_type_days']] = df.apply(test_usage, axis=1)
+
+    # Feature flags
+    df['redundant_test_flag'] = (df['recent_test_same_type_days'] < 7).astype(int)
+    df['overused_provider_flag'] = (df['provider_test_volume_rank'] < 10).astype(int)
+    df['low_medical_justification'] = (df['procedure_diagnosis_compatibility_score'] < 0.3).astype(int)
+
+    # Normalize frequency
+    df['test_frequency_30d'] = df['test_frequency_30d'].fillna(0)
+    df['scaled_test_frequency'] = MinMaxScaler().fit_transform(df[['test_frequency_30d']])
+
+    # Isolation Forest model
+    features = [
+        'scaled_test_frequency',
+        'redundant_test_flag',
+        'overused_provider_flag',
+        'low_medical_justification',
+        'is_test_in_guideline'
+    ]
     model = IsolationForest(contamination=0.5, random_state=42)
-    df['anomaly_score'] = model.fit_predict(df[features])
-    df['is_unnecessary_lab_test_fraud'] = df['anomaly_score'] == -1
-    unnecessary_lab_test = df.iloc[-1]['is_unnecessary_lab_test_fraud']
-    #return bool(unnecessary_lab_test)  
-    
+    df['anomaly_flag'] = model.fit_predict(df[features])
+    df['is_unnecessary_lab_test_fraud'] = df['anomaly_flag'] == -1
+
+    # Score normalization
     scores = model.decision_function(df[features])
     score = scores[-1]
     normalized_score = (score - scores.min()) / (scores.max() - scores.min() + 1e-6)
+
     return float(1 - normalized_score)
+
     
 def up_coding_serverice(df_, row):
     
