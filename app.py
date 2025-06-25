@@ -9,7 +9,7 @@ from pathlib import Path
 import random
 
 from rule_engine import load_rules, evaluate_rules, load_waste_abuse_rules, evaluate_waste_abuse
-from data_set import *  # patient_ids, provider_ids, locations, diagnoses, order_data
+from data_set import *  
 from historical_data_generator import generate_dataset
 from ai_model import *
 
@@ -142,7 +142,7 @@ if st.session_state.page == "home":
 
 elif st.session_state.page == "demo":
     st.header("Healthcare Real Time Fraud Detection")
-    case_type = st.selectbox("Choose a Case Type", [
+    case_type = st.selectbox("See also other services...", [
         "Order service",
         "General service"
     ])
@@ -171,9 +171,9 @@ elif st.session_state.page == "demo":
                     st.text_input("Date", value=pickup_date, disabled=True)
                     
                 with col2:
-                    # Randomly choose a default location
-                    default_location = random.choice(locations)
-                    location = st.selectbox("Location", locations, index=locations.index(default_location))
+                    provider_index = provider_ids.index(provider_id)
+                    POS = POSs[provider_index]
+                    st.text_input("POS", value=POS, disabled=True)
                     diagnosis = st.selectbox("Diagnosis", diagnoses)
                     service = st.selectbox("Service", services)
                   
@@ -186,9 +186,11 @@ elif st.session_state.page == "demo":
                 provider_id = st.selectbox("Provider ID", provider_ids, key="order_provider_id")
                 st.text_input("Time", value=time_str, disabled=True, key="order_time")
                 st.text_input("Date", value=date_str, disabled=True, key="order_date")
-                default_location = random.choice(locations)
-                location = st.selectbox("Location", locations, index=locations.index(default_location), key="order_location")
-        
+                
+                provider_index = provider_ids.index(provider_id)
+                POS = POSs[provider_index]
+                st.text_input("POS", value=POS, disabled=True)
+                
             with col2:
                 # Diagnosis selectbox
                 diagnosis = st.selectbox("Diagnosis", diagnoses, key="order_diagnosis")
@@ -221,7 +223,7 @@ elif st.session_state.page == "demo":
                 "Provider ID": provider_id,
                 "Date": date_str,
                 "Time": time_str,
-                "Location": location if 'location' in locals() else "N/A",
+                "POS": POS if 'POS' in locals() else "N/A",
                 "Diagnosis": diagnosis,
                 "Order": "",
                 "Type of service": service,
@@ -233,7 +235,7 @@ elif st.session_state.page == "demo":
                 "Provider ID": provider_id,
                 "Date": date_str,
                 "Time": time_str,
-                "Location": location if 'location' in locals() else "N/A",
+                "POS": POS if 'POS' in locals() else "N/A",
                 "Diagnosis": diagnosis,
                 "Type of service": requested_service,
                 "Vendor's service": vender_service,
@@ -258,7 +260,7 @@ elif st.session_state.page == "demo":
     
             # Display relevant columns
             st.dataframe(
-                filtered[["Patient ID", "Time", "Location", "Diagnosis", "Type of service"]],
+                filtered[["Patient ID", "Time", "POS", "Diagnosis", "Type of service"]],
                 use_container_width=True
             )
             

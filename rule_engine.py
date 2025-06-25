@@ -175,7 +175,7 @@ def co_presence_check(patient_id, provider_id, date, time, presence_logs, thresh
     # Check if any timestamp and location are within the threshold
     for _, p_row in patient_logs.iterrows():
         for _, d_row in provider_logs.iterrows():
-            if p_row["Location"] == d_row["Location"]:
+            if p_row["POS"] == d_row["POS"]:
                 time_diff = abs((p_row["Timestamp"] - d_row["Timestamp"]).total_seconds())
                 if time_diff <= threshold_minutes * 60:
                     return False  # Co-presence confirmed
@@ -221,7 +221,7 @@ def location_time_check(df, row, threshold_minutes):
         
     same_provider = df[df["Provider ID"] == row["Provider ID"]]
     for _, r in same_provider.iterrows():
-        if r["Location"] != row["Location"]:
+        if r["POS"] != row["POS"]:
             diff = abs((r["Timestamp"] - current_time).total_seconds()) / 60
             if diff <= threshold_minutes:
                 return True
@@ -321,23 +321,24 @@ def overlap_service_check(provider_id, date, time, history_df, threshold_minutes
             return True  # Overlap found
     return False  # No overlap
 
-def upcoding_check(diagnosis, service, value, cpt_value_map):
+def upcoding_check(diagnosis, service):
     """
-    Detects if a billed service is upcoded — i.e., more expensive than appropriate for the diagnosis.
+    Detects if a service is upcoded — i.e., more expensive than appropriate for the diagnosis.
 
     Parameters:
         diagnosis (str): ICD diagnosis code (e.g., 'J18' for pneumonia).
         service (str): CPT code or service name (e.g., 'MRI', 'Chest CT').
-        cpt_value_map (dict): A mapping of cost levels ('Low', 'Medium', 'High') to services.
 
     Returns:
         bool: True if service appears to be upcoded, False if appropriate.
     """
     
-    if service in cpt_value_map[value]:
-        return False  # Service level is appropriate
-    else:
-        return True
+    # Get severity scores or default to 1
+    diag_score = diagnosis_severity.get(diagnosis, 1)
+    service_score = service_severity.get(service, 1)
+
+    # Upcoding = service severity > diagnosis severity + 1
+    return service_score > diag_score + 1
 
 
 def contractor_upcoding_check(provider_id, service, contractor_scope_map):
@@ -357,31 +358,7 @@ def contractor_upcoding_check(provider_id, service, contractor_scope_map):
     if not allowed_services:
         return False  # Provider not classified as a contractor, or no restriction
     return service not in allowed_services
-
-def value_manipulation_check(service_code, billed_amount, standard_service_values):
-    """
-    Detects if a billed service has an unusually high or mismatched value.
-
-    Parameters:
-        service_code (str): The CPT or internal service code (e.g., 'MRI').
-        billed_amount (float): The amount claimed for the service.
-        standard_service_values (dict): A mapping of service codes to typical value ranges (min, max).
-
-    Returns:
-        bool: True if billed amount is suspiciously higher than expected, False otherwise.
-    """
-    standard_range = standard_service_values.get(service_code)
-    
-    if not standard_range:
-        return False  # Unknown service — can't validate
-
-    min_val, max_val = standard_range
-    #return billed_amount > max_val * 1.25  # allow some buffer, 25% above max
-    if random.random()>0.9:
-        return True
-    else :
-        return False
-        
+      
 
 def unnecessary_test_check(diagnosis, service, diagnosis_service_map):
     """
@@ -403,7 +380,7 @@ def unnecessary_test_check(diagnosis, service, diagnosis_service_map):
     return service not in allowed_services
 
 
-def redundant_test_check(patient_id, service, date_str, time_str, history_df, window_hours=15):
+def multiple_unnecessary_services(patient_id, service, date_str, time_str, history_df, window_hours=15):
     """
     Checks if the same test/service was performed multiple times for a patient within a short window (in hours).
 
@@ -443,33 +420,53 @@ def redundant_test_check(patient_id, service, date_str, time_str, history_df, wi
 
     return not within_window.empty
 
+def kickback_check(row, df_):
+    df = df_.copy()
 
-def kickback_check(row, pattern_signatures):
-    """
-    Matches the current service record against predefined fraud pattern signatures.
+    # Prepare and append the new row
+    row_ = {
+        'Patient ID': row['Patient ID'],
+        'Provider ID': row['Provider ID'],
+        'Date': pd.to_datetime(row['Date']),
+        'Time': row.get('Time', None),
+        'Location': row.get('Location', None),
+        'Diagnosis': row['Diagnosis'],
+        'Type of service': row['Type of service']
+    }
+    
+    df = pd.concat([df, pd.DataFrame([row_])], ignore_index=True)
 
-    Parameters:
-        row (dict): The current claim row being analyzed.
-        pattern_signatures (list of dict): List of suspicious patterns to match.
+    # Convert Date to datetime
+    df['Date'] = pd.to_datetime(df['Date'])
 
-    Returns:
-        bool: True if a known fraud pattern is matched, False otherwise.
-    """
-    for pattern in pattern_signatures:
-        match = True
-        for key, value in pattern.items():
-            if key in row:
-                if isinstance(value, list):
-                    if row[key] not in value:
-                        match = False
-                        break
-                else:
-                    if row[key] != value:
-                        match = False
-                        break
-        if match:
-            return True
-    return False
+    # Count unique patients per provider
+    provider_patient_counts = df.groupby(['Provider ID', 'Patient ID']).size().reset_index(name='Visit Count')
+
+    # Flag providers who refer the same patient unusually often
+    suspicious_referrals = provider_patient_counts[provider_patient_counts['Visit Count'] > 3]
+
+    # High correlation with expensive services
+    expensive_services = df[df['Type of service'].isin(cpt_value_map['High'])]
+    high_referrers = expensive_services['Provider ID'].value_counts()
+    top_suspect_providers = high_referrers[high_referrers > 10].index.tolist()
+
+    # Combine both flags
+    df['kickback_fraud'] = df.apply(lambda row: int(
+        (row['Provider ID'], row['Patient ID']) in 
+        set(zip(suspicious_referrals['Provider ID'], suspicious_referrals['Patient ID'])) or 
+        row['Provider ID'] in top_suspect_providers
+    ), axis=1)
+
+    kickback_fraud = df.iloc[-1]['kickback_fraud']
+    
+    return kickback_fraud
+
+def matched_patterns(row, patterns):
+    matched = []
+    for pattern in patterns:
+        if all(row.get(k) == v for k, v in pattern.items()):
+            matched.append(pattern)
+    return matched
 
 def sector_specific_check(request_service, referral_service, sector):
     """
@@ -490,7 +487,7 @@ def sector_specific_check(request_service, referral_service, sector):
 
     return True
 
-def hospital_behavior_check(provider_id, location, date, history_df, thresholds=None):
+def hospital_behavior_check(provider_id, POS, date, history_df, thresholds=None):
     """
     Flags hospital provider behavior anomalies such as high patient load,
     duplicate billing, or suspicious throughput.
@@ -682,31 +679,27 @@ def evaluate_rules(current_row, history_df, rules, provider_role="doctor", evide
 
         
         elif rule['type'] == 'upcoding_check':
-            current_row["value"] = "Low"
-
-            if upcoding_check(current_row["Diagnosis"], current_row["Type of service"], current_row["value"], cpt_value_map):
+            
+            if upcoding_check(current_row["Diagnosis"], current_row["Type of service"]):
                 alerts.append(f"{rule['indicator']}")
         
         elif rule['type'] == 'contractor_upcoding_check':
             if contractor_upcoding_check(current_row["Provider ID"], current_row["Type of service"], contractor_scope_map):
                 alerts.append(f"{rule['indicator']}")
 
-        elif rule['type'] == 'value_manipulation_check':
-            if value_manipulation_check(current_row["Type of service"], float(current_row.get("billed_amount", 0)), standard_service_values):
-                alerts.append(f"{rule['indicator']}")
 
         elif rule['type'] == 'unnecessary_test_check':
             if unnecessary_test_check(current_row["Diagnosis"], current_row["Type of service"], diagnosis_service_map):
                 alerts.append(f"{rule['indicator']}")
 
-        elif rule['type'] == 'redundant_test_check':
+        elif rule['type'] == 'multiple_unnecessary_services':
 
-            if redundant_test_check(current_row["Patient ID"], current_row["Type of service"], current_row["Date"], current_row["Time"],  history_df):
+            if multiple_unnecessary_services(current_row["Patient ID"], current_row["Type of service"], current_row["Date"], current_row["Time"],  history_df):
                 alerts.append(f"{rule['indicator']}")
 
 
         elif rule['type'] == 'kickback_check':
-            if kickback_check(current_row, pattern_signatures):
+            if kickback_check(current_row, history_df):
                 alerts.append(f"{rule['indicator']}")
 
         elif rule['type'] == 'sector_specific_check1':

@@ -1,4 +1,4 @@
-Patient ID,Provider ID,Date,Time,Location,Diagnosis,Type of service
+Patient ID,Provider ID,Date,Time,POS,Diagnosis,Type of service
 P009,D014,5/19/2025,4:01,Hospital X,E11,Neurological Exam
 P007,D006,5/20/2025,17:23,Clinic B,Z00,Blood Panel
 P016,D001,5/19/2025,4:15,Clinic A,I10,Cognitive Test

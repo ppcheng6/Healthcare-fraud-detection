@@ -1,7 +1,7 @@
 import pandas as pd
 import random
 from datetime import datetime, timedelta
-from data_set import *  # Imports lists like patient_ids, provider_ids, diagnoses, services, locations
+from data_set import *  # Imports lists like patient_ids, provider_ids, diagnoses, services, POSs
 
 # Function to generate a random datetime within the last `dhour` hours (default 24 hours)
 def random_datetime_within_last_hours(dhour=24):
@@ -29,13 +29,14 @@ def generate_record(dhour=24, general=False):
             provider = "H002"
         else:
             provider = random.choice(provider_ids)
-
+            
+    provider_index = provider_ids.index(provider)
     # Randomly select a diagnosis
     diagnosis = random.choice(diagnoses)
     # Pick the corresponding service for the diagnosis (assuming matching indices)
     service = services[diagnoses.index(diagnosis)]
-    # Randomly select a location
-    location = random.choice(locations)
+
+    POS = POSs[provider_index]
 
     # Generate a random timestamp within last `dhour` hours
     random_dt = random_datetime_within_last_hours(dhour=dhour)
@@ -46,7 +47,7 @@ def generate_record(dhour=24, general=False):
         'Provider ID': provider,
         'Date': random_dt.strftime("%Y-%m-%d"),   # Format date as string YYYY-MM-DD
         'Time': random_dt.strftime("%H:%M"),      # Format time as string HH:MM
-        'Location': location,
+        'POS': POS,
         'Diagnosis': diagnosis,
         'Type of service': service,
     }

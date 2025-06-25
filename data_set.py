@@ -17,8 +17,6 @@ provider_roles = {
     "D013": "cardiologist",
     "D014": "neurologist",
     "D015": "contractor",
-    "H001": "hospital1",
-    "H002": "hospital2"
 }
 
 provider_ids = list(provider_roles.keys())
@@ -291,10 +289,13 @@ order_data.extend([
 ])
 
 
-# ========= Locations =========
+# ========= POS =========
 # Facility types or places where services are claimed to have occurred
 
-locations = ['Clinic A', 'Clinic B', 'Hospital X', '1 Main St', 'Clinic C', 'Hospital Y', '2 Elm Street', 'Wellness Center Z', '3rd Avenue Health Center', 'Downtown Medical Plaza', 'Sunrise Clinic', 'Greenwood Hospital', 'Northside Health Hub', '456 Oak Road', 'Community Health Center']
+POSs = ['Clinic A', 'Clinic B', 'Hospital X', '1 Main St', 'Clinic C', 'Hospital Y', 
+        '2 Elm Street', 'Wellness Center Z', '3rd Avenue Health Center', 'Downtown Medical Plaza',
+        'Sunrise Clinic', 'Greenwood Hospital', 'Northside Health Hub', '456 Oak Road',
+        'Community Health Center']
 
 # ========= Datasets for Eligibility and Presence Checks =========
 
@@ -315,14 +316,6 @@ cpt_value_map = {
     "High": ["Physical Therapy", "MRI", "X-Ray", "EKG", "Chest X-Ray", "Cardiology Referral", "Neurological Exam", "MRI", "Blood Pressure Check", "Basic Physical", "Vision Test", "Vaccination"]
 }
 
-
-pattern_signatures = [
-    {"Diagnosis": "J18", "Type of service": "Brain scan"},
-    {"Provider ID": "D009", "Type of service": "MRI", "Location": "Clinic A"},
-    {"Diagnosis": "Z00", "Type of service": "Advanced Imaging"},
-    {"Diagnosis": "F03", "Type of service": "Chest CT"},
-    {"Location": "Hospital X", "Type of service": "Ambulance Ride", "Referrer ID": "D123"}
-]
 
 # ========= Service Authorization by Role =========
 
@@ -529,6 +522,63 @@ compatible_map = {
     ('Z01 (Encounter for other special exam)', 'Vision Test'): 0.75,
     ('Z01 (Encounter for other special exam)', 'Hearing Test'): 0.75,
     ('Z01 (Encounter for other special exam)', 'Basic Physical'): 0.65
+}
+
+# ========= Diagnosis Severity Map ==========
+diagnosis_severity = {
+    "J18 (Pneumonia)": 3,
+    "F03 (Dementia)": 3,
+    "Z12 (Screening)": 2,
+    "I10 (Hypertension)": 2,
+    "E11 (Type 2 Diabetes)": 3,
+    "N40 (Benign Prostatic Hyperplasia)": 2,
+    "M54 (Back Pain)": 2,
+    "R07 (Chest Pain)": 3,
+    "R51 (Headache)": 2,
+    "Z00 (General Medical Exam)": 1,
+    
+    "R10 (Abdominal Pain)": 3,
+    "Z01 (Encounter for other special exam)": 1,
+    "R53 (Malaise and fatigue)": 2,
+    "Z09 (Follow-up exam after treatment)": 2,
+    "R63 (Symptoms related to nutrition/metabolism)": 2
+}
+
+# ========= Service Severity Map ===============
+service_severity = {
+    "Chest CT": 4,
+    "X-Ray": 2,
+    "Blood Panel": 2,
+    "Cognitive Test": 2,
+    "Neurological Exam": 3,
+    "Brain scan": 4,
+    "Colonoscopy": 4,
+    "Mammogram": 3,
+    "Blood Pressure Check": 1,
+    "EKG": 2,
+    "Basic X-Ray": 2,
+    "Blood Glucose Test": 2,
+    "Foot Exam": 1,
+    "Eye Exam": 2,
+    "Prostate Exam": 2,
+    "Urinalysis": 2,
+    "Physical Therapy": 3,
+    "MRI": 4,
+    "Chest X-Ray": 2,
+    "Cardiology Referral": 3,
+    "Basic Physical": 1,
+    "Vision Test": 1,
+    "Vaccination": 1,
+    "Abdominal Ultrasound": 3,
+    "CT Abdomen": 4,
+    "CBC": 2,
+    "Thyroid Panel": 2,
+    "Physical Exam": 1,
+    "Follow-up Visit": 1,
+    "Imaging Follow-up": 3,
+    "Lab Recheck": 2,
+    "Nutrition Assessment": 2,
+    "Metabolic Panel": 2
 }
 
 
