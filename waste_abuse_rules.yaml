@@ -4,7 +4,7 @@ waste:
     indicator: "🧪 Duplicate test within 7 days (+0.15)"
     params:
       service_list: ["MRI", "Chest X-Ray", "Blood Panel"]
-      window_days: 7
+      window_days: 2
 
   - condition: exceeds_pt_sessions
     score: 0.20
@@ -14,38 +14,38 @@ waste:
 
   - condition: redundant_screening
     score: 0.15
-    indicator: "🔁 Redundant screening test in 30 days (+0.15)"
+    indicator: "🔁 Redundant screening test in 2 days (+0.15)"
     params:
       service_list: ["Colonoscopy", "Mammogram", "Cognitive Test"]
-      window_days: 30
+      window_days: 2
 
   - condition: excessive_lab_panels
     score: 0.15
     indicator: "🧬 Too many lab panels in short period (+0.15)"
     params:
       service_list: ["Blood Panel", "Lab Panel"]
-      window_days: 14
+      window_days: 2
 
   - condition: frequent_xray
     score: 0.10
     indicator: "🔦 Too many X-Rays in a week (+0.10)"
     params:
       service_list: ["X-Ray", "Chest X-Ray", "Basic X-Ray"]
-      window_days: 7
+      window_days: 2
 
   - condition: repeated_vitals
     score: 0.12
     indicator: "🔄 Unnecessary repeated vitals tests (+0.12)"
     params:
       service_list: ["Blood Pressure Check", "Basic Physical", "Vision Test"]
-      window_days: 10
+      window_days: 2
 
   - condition: unnecessary_followups
     score: 0.13
     indicator: "📋 Follow-up visits with no change in diagnosis (+0.13)"
     params:
       service_list: ["Basic Physical", "Neurological Exam"]
-      window_days: 5
+      window_days: 2
 abuse:
   - condition: upcoding_modifier
     score: 0.30
@@ -78,5 +78,5 @@ abuse:
     score: 0.20
     indicator: "📨 Provider referred too many patients in short window (+0.20)"
     params:
-      window_days: 7
-      referral_threshold: 15
+      window_days: 1
+      referral_threshold: 20

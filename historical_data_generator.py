@@ -2,6 +2,7 @@ import pandas as pd
 import random
 from datetime import datetime, timedelta
 from data_set import *  # Imports lists like patient_ids, provider_ids, diagnoses, services, POSs
+import numpy as np
 
 # Function to generate a random datetime within the last `dhour` hours (default 24 hours)
 def random_datetime_within_last_hours(dhour=24):
@@ -63,8 +64,16 @@ def generate_dataset(num_clean=500, dhour=24, general=False):
         rows.append(generate_record(dhour=dhour, general=general))
 
     # Convert list of records (dictionaries) to a pandas DataFrame
-    df = pd.DataFrame(rows)
-    return df
+    history_df = pd.DataFrame(rows)
+    
+    # Fraud Score
+    history_df["Fraud Score"] = np.random.beta(2, 5, size=len(history_df)) * 2  # per-claim fraud scores
+    history_df["Alerts"] = np.random.poisson(lam=3, size=len(history_df))  # alerts
+    history_df["Waste Score"] = np.random.beta(2, 3, size=len(history_df))
+    history_df["Abuse Score"] = np.random.beta(1, 6, size=len(history_df))
+    history_df["State"] = np.random.choice(["CA", "NY", "TX", "FL", "IL"], size=len(history_df))
+   
+    return history_df
 
 # Main block to test and save dataset as CSV when this script is run directly
 if __name__ == "__main__":

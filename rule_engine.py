@@ -251,7 +251,7 @@ def duplicate_service_check(df, row, time_window_days):
              (df["Provider ID"] == row["Provider ID"]) &
              (df["Type of service"] == row["Type of service"]) &
              (df["Date"] == row["Date"])]
-    return dup.shape[0] > 1
+    return dup.shape[0] > 0
 
 def extra_day_billing_check(patient_id, service_type, history_df, threshold_days=1):
     """
@@ -602,137 +602,145 @@ def check_location_conflict(df, row, threshold_minutes):
 # ==========================
 def evaluate_rules(current_row, history_df, rules, provider_role="doctor", evidence_logs=None,
                      homebound_registry=None):
-
+    
     alerts = []
+    total_score = 0
 
-    # Tier 1 Rules
+    def format_alert(indicator, details):
+        return {
+            "indicator": indicator,
+            "details": details,
+
+        }
+
     for rule in rules['tier1']:
+        alert_triggered = False
+        alert_details = ""
+        indicator = rule['indicator']
+        score = float(re.search(r'\(\+([\d.]+)\)', indicator).group(1))
         
+
         if rule['type'] == 'revoked_check':
             field = current_row.get("Patient ID") if 'patient' in rule['field'] else current_row.get("Provider ID")
             if lookup(field, rule['dataset']):
-                alerts.append(f"{rule['indicator']}")
-                
+                alert_triggered = True
+                alert_details = f"{indicator}: {field} found in {rule['dataset']}"
+
         elif rule['type'] == 'deceased_check':
             field = current_row.get("Patient ID") if 'patient' in rule['field'] else current_row.get("Provider ID")
             if lookup(field, rule['dataset']):
-                alerts.append(f"{rule['indicator']}")  
+                alert_triggered = True
+                alert_details = f"{indicator}: {field} is deceased in {rule['dataset']}"
                 
         elif rule['type'] == 'absent_check':
-            field = current_row.get("Patient ID") if 'patient' in rule['field'] else current_row.get("Provider ID")
-            if lookup(field, rule['dataset']):
-                alerts.append(f"{rule['indicator']}")                  
+            field_name = rule['field']
+            field_value = current_row.get("Patient ID") if 'patient' in field_name else current_row.get("Provider ID")
+            if lookup(field_value, rule['dataset']):
+                alert_triggered = True
+                alert_details = f"{indicator}: {field_value} was marked absent in {rule['dataset']}"
 
         elif rule['type'] == 'revoked_provider_check':
-            field = current_row.get("Patient ID") if 'patient' in rule['field'] else current_row.get("Provider ID")
-            if lookup(field, rule['dataset']):
-                alerts.append(f"{rule['indicator']}")
-                
+            field_value = current_row.get("Provider ID")
+            if lookup(field_value, rule['dataset']):
+                alert_triggered = True
+                alert_details = f"{indicator}: Provider {field_value} was found in revoked list ({rule['dataset']})."
+
+
         elif rule['type'] == 'absent_provider_check':
-            field = current_row.get("Patient ID") if 'patient' in rule['field'] else current_row.get("Provider ID")
-            if lookup(field, rule['dataset']):
-                alerts.append(f"{rule['indicator']}")                
+            field_value = current_row.get("Provider ID")
+            if lookup(field_value, rule['dataset']):
+                alert_triggered = True
+                alert_details = f"{indicator}: Provider {field_value} was absent during reported service time per {rule['dataset']}"
+                
 
         elif rule['type'] == 'provider_service_check':
             if provider_service_check(current_row['Type of service'], provider_roles.get(current_row['Provider ID'], ""), allowed_roles):
-                alerts.append(f"{rule['indicator']}")
+                alert_triggered = True
+                alert_details = f"{indicator}: {current_row['Provider ID']} not authorized for {current_row['Type of service']}"
 
         elif rule['type'] == 'co_presence_check':
-            if random.random() < 0.5:
-                presence_logs.loc[len(presence_logs)] = current_row
-            
             if presence_logs is not None and co_presence_check(current_row["Patient ID"], current_row["Provider ID"],
                                                                current_row["Date"], current_row["Time"],
                                                                presence_logs):
-                alerts.append(f"{rule['indicator']}")
-        
+                alert_triggered = True
+                alert_details = f"{indicator}: No co-presence found within time window"
+
         elif rule['type'] == 'service_evidence_check':
             if evidence_logs is not None and service_evidence_check(current_row["Patient ID"], current_row["Provider ID"],
                                                                     current_row["Type of service"], current_row["Date"],
                                                                     evidence_logs):
-                alerts.append(f"{rule['indicator']}")
-        
+                alert_triggered = True
+                alert_details = f"{indicator}: No documentation found for service"
+
         elif rule['type'] == 'location_time_check':
             if location_time_check(history_df, current_row, rule['threshold_minutes']):
-                alerts.append(f"{rule['indicator']}")
+                alert_triggered = True
+                alert_details = f"{indicator}: Service occurred at multiple locations within {rule['threshold_minutes']} minutes"
 
         elif rule['type'] == 'daily_volume_check':
             if daily_volume_check(history_df, current_row, rule['threshold'], rule['time_window_minutes']):
-                alerts.append(f"{rule['indicator']}")
-                
+                alert_triggered = True
+                alert_details = f"{indicator}: More than {rule['threshold']} services within {rule['time_window_minutes']} minutes"
+
         elif rule['type'] == 'order_diagnosis_check':
-            if not check_order_matches_diagnosis(current_row.get("Order", ""), current_row.get("Diagnosis", ""), diagnosis_service_map):
-                alerts.append(f"{rule['indicator']}")
-     
-    
+            if not check_order_matches_diagnosis(current_row.get("Type of service", ""), current_row.get("Diagnosis", ""), diagnosis_service_map):
+                alert_triggered = True
+                alert_details = f"{indicator}: Service '{current_row.get('Type of service', '')}' not matched with diagnosis '{current_row.get('Diagnosis', '')}'"
+
         elif rule['type'] == 'duplicate_service_check':
             if duplicate_service_check(history_df, current_row, rule['time_window_days']):
-                alerts.append(f"{rule['indicator']}")
+                alert_triggered = True
+                alert_details = f"{indicator}: Duplicate services within {rule['time_window_days']} days"
 
         elif rule['type'] == 'extra_day_billing_check':
             if extra_day_billing_check(current_row["Patient ID"], current_row["Type of service"], history_df):
-                alerts.append(f"{rule['indicator']}")
+                alert_triggered = True
+                alert_details = f"{indicator}: Repeated billing beyond expected days"
 
         elif rule['type'] == 'overlap_service_check':
             if overlap_service_check(current_row["Provider ID"], current_row["Date"], current_row["Time"], history_df):
-                alerts.append(f"{rule['indicator']}")
+                alert_triggered = True
+                alert_details = f"{indicator}: Overlapping services detected"
 
-        
         elif rule['type'] == 'upcoding_check':
-            
             if upcoding_check(current_row["Diagnosis"], current_row["Type of service"]):
-                alerts.append(f"{rule['indicator']}")
-        
+                alert_triggered = True
+                alert_details = f"{indicator}: Potential upcoding — {current_row['Type of service']} may exceed diagnosis severity"
+
         elif rule['type'] == 'contractor_upcoding_check':
             if contractor_upcoding_check(current_row["Provider ID"], current_row["Type of service"], contractor_scope_map):
-                alerts.append(f"{rule['indicator']}")
-
+                alert_triggered = True
+                alert_details = f"{indicator}: Contractor not authorized for {current_row['Type of service']}"
 
         elif rule['type'] == 'unnecessary_test_check':
             if unnecessary_test_check(current_row["Diagnosis"], current_row["Type of service"], diagnosis_service_map):
-                alerts.append(f"{rule['indicator']}")
+                alert_triggered = True
+                alert_details = f"{indicator}: {current_row['Type of service']} is not recommended for {current_row['Diagnosis']}"
 
         elif rule['type'] == 'multiple_unnecessary_services':
-
-            if multiple_unnecessary_services(current_row["Patient ID"], current_row["Type of service"], current_row["Date"], current_row["Time"],  history_df):
-                alerts.append(f"{rule['indicator']}")
-
+            if multiple_unnecessary_services(current_row["Patient ID"], current_row["Type of service"], current_row["Date"], current_row["Time"], history_df):
+                alert_triggered = True
+                alert_details = f"{indicator}: Multiple similar services detected recently"
 
         elif rule['type'] == 'kickback_check':
             if kickback_check(current_row, history_df):
-                alerts.append(f"{rule['indicator']}")
+                alert_triggered = True
+                alert_details = f"{indicator}: Suspicious referral pattern"
 
         elif rule['type'] == 'sector_specific_check1':
-            if current_row["Order_service"]:
+            if current_row.get("Order_service"):
                 if sector_specific_check(current_row["Type of service"],
                                          current_row["Vendor's service"],
                                          rule['params']["sector"]):
-                    alerts.append(f"{rule['indicator']}")
+                    alert_triggered = True
+                    alert_details = f"{indicator}: Escalation from {current_row['Type of service']} to {current_row['Vendor\'s service']} suspicious"
 
+        if alert_triggered:
+            total_score += score
+            alerts.append(alert_details)
 
-        #elif rule['type'] == 'hospital_behavior_check':
-        #    if hospital_behavior_check(current_row["Provider ID"], current_row["Location"],
-        #                                  current_row["Date"], history_df):
-        #        alerts.append(f"{rule['indicator']}")
-                
-        #elif rule['type'] == 'nursing_home_check':
-        #    if nursing_home_check(service=current_row["Type of service"],
-        #              provider_role=provider_roles.get(current_row["Provider ID"], "")):
-        #        alerts.append(f"{rule['indicator']}")
+    return total_score, alerts
 
-        #elif rule['type'] == 'telehealth_service_check':
-        #    if telehealth_co_presence_check(current_row["Patient ID"], current_row["Provider ID"],
-        #                                                       current_row["Date"], current_row["Time"],
-        #                                                       telehealth_presence_logs):
-        #        alerts.append(f"{rule['indicator']}")                
-         
-
-    if alerts:
-        # Extract numbers using regex and sum them
-        total_score = sum(float(re.search(r'\(\+([\d.]+)\)', text).group(1)) for text in alerts)
-        return total_score, alerts
-
-    return 0, []
 
 def evaluate_waste_abuse(current_row, history_df, rules):
     waste_score = 0
@@ -740,56 +748,74 @@ def evaluate_waste_abuse(current_row, history_df, rules):
     waste_alerts = []
     abuse_alerts = []
 
+
     # WASTE RULES
     for rule in rules.get("waste", []):
         condition = rule["condition"]
+        score = rule.get("score", 0)
+        indicator = rule["indicator"]
+        params = rule.get("params", {})
 
         if condition == "duplicate_test":
             recent = history_df[
+                (history_df["Provider ID"] == current_row["Provider ID"]) &
                 (history_df["Patient ID"] == current_row["Patient ID"]) &
-                (history_df["Type of service"].isin(rule["params"]["service_list"])) &
-                (pd.to_datetime(history_df["Date"]) >= pd.to_datetime(current_row["Date"]) - pd.Timedelta(days=rule["params"]["window_days"]))
+                (history_df["Type of service"].isin(params["service_list"])) &
+                (pd.to_datetime(history_df["Date"]) >= pd.to_datetime(current_row["Date"]) - pd.Timedelta(days=params["window_days"]))
             ]
             if not recent.empty:
-                waste_score += rule["score"]
-                waste_alerts.append(rule["indicator"])
+                explanation = f"Prior services detected: {len(recent)} similar tests within {params['window_days']} days"
+                waste_alerts.append(f"{indicator}: {explanation}")
+                waste_score += score
 
         elif condition == "exceeds_pt_sessions":
             pt = history_df[
+                (history_df["Provider ID"] == current_row["Provider ID"]) &
                 (history_df["Patient ID"] == current_row["Patient ID"]) &
                 (history_df["Type of service"] == "Physical Therapy")
             ]
-            if pt.shape[0] > rule["params"]["threshold"]:
-                waste_score += rule["score"]
-                waste_alerts.append(rule["indicator"])
+            if pt.shape[0] > params["threshold"]:
+                explanation = f"Exceeded PT sessions: {pt.shape[0]} > {params['threshold']}"
+                waste_alerts.append(f"{indicator}: {explanation}")
+                waste_score += score
 
         elif condition in ["redundant_screening", "excessive_lab_panels", "frequent_xray", "repeated_vitals", "unnecessary_followups"]:
             recent = history_df[
+                (history_df["Provider ID"] == current_row["Provider ID"]) &
                 (history_df["Patient ID"] == current_row["Patient ID"]) &
-                (history_df["Type of service"].isin(rule["params"]["service_list"])) &
-                (pd.to_datetime(history_df["Date"]) >= pd.to_datetime(current_row["Date"]) - pd.Timedelta(days=rule["params"]["window_days"]))
+                (history_df["Type of service"].isin(params["service_list"])) &
+                (pd.to_datetime(history_df["Date"]) >= pd.to_datetime(current_row["Date"]) - pd.Timedelta(days=params["window_days"]))
             ]
             if not recent.empty:
-                waste_score += rule["score"]
-                waste_alerts.append(rule["indicator"])
+                types = recent["Type of service"].value_counts().to_dict()
+                breakdown = ', '.join([f"{k}: {v}" for k, v in types.items()])
+                explanation = f"{len(recent)} services detected in {params['window_days']}d: {breakdown}"
+                waste_alerts.append(f"{indicator}: {explanation}")
+                waste_score += score
 
     # ABUSE RULES
     for rule in rules.get("abuse", []):
         condition = rule["condition"]
+        score = rule.get("score", 0)
+        indicator = rule["indicator"]
+        params = rule.get("params", {})
 
         if condition == "upcoding_modifier":
             if "modifiers" in current_row:
                 used = set(current_row["modifiers"])
-                if any(mod in used for mod in rule["params"]["modifiers"]):
-                    abuse_score += rule["score"]
-                    abuse_alerts.append(rule["indicator"])
+                flagged = [mod for mod in params["modifiers"] if mod in used]
+                if flagged:
+                    explanation = f"Upcoding modifiers used: {', '.join(flagged)}"
+                    abuse_alerts.append(f"{indicator}: {explanation}")
+                    abuse_score += score
 
         elif condition == "high_cost_low_need":
             dx = current_row.get("Diagnosis")
             service = current_row.get("Type of service")
-            if service in rule["params"]["high_cost_services"] and dx in rule["params"]["excluded_diagnoses"]:
-                abuse_score += rule["score"]
-                abuse_alerts.append(rule["indicator"])
+            if service in params["high_cost_services"] and dx in params["excluded_diagnoses"]:
+                explanation = f"High-cost service '{service}' for low-risk diagnosis '{dx}'"
+                abuse_alerts.append(f"{indicator}: {explanation}")
+                abuse_score += score
 
         elif condition == "modifier_volume_abuse":
             if "modifiers" in history_df.columns:
@@ -797,21 +823,24 @@ def evaluate_waste_abuse(current_row, history_df, rules):
                     (history_df["Provider ID"] == current_row["Provider ID"]) &
                     (history_df["Date"] == current_row["Date"])
                 ]["modifiers"].dropna().apply(lambda mods: len(mods) if isinstance(mods, list) else 0).sum()
-        
-                if provider_mod_count > rule["params"]["modifier_threshold"]:
-                    abuse_score += rule["score"]
-                    abuse_alerts.append(rule["indicator"])
+
+                if provider_mod_count > params["modifier_threshold"]:
+                    explanation = f"High modifier volume: {provider_mod_count} > {params['modifier_threshold']}"
+                    abuse_alerts.append(f"{indicator}: {explanation}")
+                    abuse_score += score
 
         elif condition == "excessive_referrals":
             referrals = history_df[
                 (history_df["Provider ID"] == current_row["Provider ID"]) &
-                (pd.to_datetime(history_df["Date"]) >= pd.to_datetime(current_row["Date"]) - pd.Timedelta(days=rule["params"]["window_days"]))
+                (pd.to_datetime(history_df["Date"]) >= pd.to_datetime(current_row["Date"]) - pd.Timedelta(days=params["window_days"]))
             ]
-            if referrals.shape[0] > rule["params"]["referral_threshold"]:
-                abuse_score += rule["score"]
-                abuse_alerts.append(rule["indicator"])
+            if referrals.shape[0] > params["referral_threshold"]:
+                explanation = f"{referrals.shape[0]} referrals in last {params['window_days']} days"
+                abuse_alerts.append(f"{indicator}: {explanation}")
+                abuse_score += score
 
     return waste_score, abuse_score, waste_alerts, abuse_alerts
+
 
 
 

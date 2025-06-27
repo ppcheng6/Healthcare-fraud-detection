@@ -43,9 +43,46 @@ diagnosis_service_map = {
     "R63 (Symptoms related to nutrition/metabolism)": ["Nutrition Assessment", "Metabolic Panel", "Blood Glucose Test"]
 }
 
+service_indicator_map = {
+    "Chest CT": "Evaluate lung infections or abnormalities",
+    "X-Ray": "Visualize bones or chest for structural issues",
+    "Blood Panel": "General health screening or to detect infections/inflammation",
+    "Cognitive Test": "Assess memory and cognitive function",
+    "Neurological Exam": "Evaluate brain and nerve function",
+    "Brain scan": "Detect structural brain issues or changes",
+    "Colonoscopy": "Screen for colon cancer or gastrointestinal issues",
+    "Mammogram": "Detect breast abnormalities or cancer",
+    "Blood Pressure Check": "Monitor cardiovascular health",
+    "EKG": "Assess heart rhythm and electrical activity",
+    "Basic X-Ray": "Check for skeletal or internal abnormalities",
+    "Blood Glucose Test": "Monitor and diagnose blood sugar levels",
+    "Foot Exam": "Detect foot issues in diabetics",
+    "Eye Exam": "Screen for vision and retinal complications",
+    "Prostate Exam": "Evaluate prostate health",
+    "Urinalysis": "Detect urinary tract issues or kidney function",
+    "Physical Therapy": "Manage pain and restore physical function",
+    "MRI": "Get detailed imaging of tissues and organs",
+    "Chest X-Ray": "Evaluate lungs and chest structure",
+    "Cardiology Referral": "Consult specialist for heart-related concerns",
+    "Basic Physical": "General wellness check",
+    "Vision Test": "Assess eyesight and detect vision issues",
+    "Vaccination": "Prevent infectious diseases",
+    "Abdominal Ultrasound": "Visualize internal abdominal organs",
+    "CT Abdomen": "Detailed imaging of abdominal structures",
+    "CBC": "Check blood components for infection or anemia",
+    "Thyroid Panel": "Assess thyroid function",
+    "Physical Exam": "Routine health assessment",
+    "Follow-up Visit": "Monitor progress after treatment",
+    "Imaging Follow-up": "Track changes seen in prior imaging",
+    "Lab Recheck": "Re-evaluate lab values over time",
+    "Nutrition Assessment": "Evaluate dietary needs or deficiencies",
+    "Metabolic Panel": "Assess metabolic function (e.g., kidney, liver)",
+}
+
 
 diagnoses = list(diagnosis_service_map.keys())
 services = [item for sublist in diagnosis_service_map.values() for item in sublist]
+
 
 # ========= Order Data List =========
 order_data = [

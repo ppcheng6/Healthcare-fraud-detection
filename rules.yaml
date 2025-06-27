@@ -76,7 +76,7 @@ tier1:
     threshold: 20
     time_window_minutes: 1440
     category: 5.Time or Location Impossibilities
-    indicator: "📈 Volume spike: Over 20 patients claimed in 60-minute window (+0.32)"
+    indicator: "📈 Volume spike: Over 20 patients claimed in 1440-minute window (+0.32)"
 
   - name: service for order incompatible with diagnosis
     description: Order incompatible with diagnosis
