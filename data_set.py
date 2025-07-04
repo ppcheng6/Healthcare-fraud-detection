@@ -1,4 +1,56 @@
 import pandas as pd
+import sqlite3
+import streamlit as st
+import hashlib
+import hmac
+from dotenv import load_dotenv
+import os
+
+load_dotenv(override=True) # Load .env file at runtime
+
+def compute_sha256(file_content):
+    """Compute SHA-256 hex digest."""
+    sha256 = hashlib.sha256()
+    sha256.update(file_content)
+    return sha256.hexdigest()
+
+def validate_file_signature(file_path, expected_signature):
+    """Validate SHA-256 file signature."""
+    with open(file_path, 'rb') as f:
+        file_content = f.read()
+    file_hash = compute_sha256(file_content)
+    return hmac.compare_digest(file_hash, expected_signature)
+
+
+DB_PATH = "data/data.db"
+
+def load_table(table_name):
+    """Securely load table from SQLite with signature check."""
+    db_path = DB_PATH
+    expected_sig = os.getenv("DB_SIG")  # store expected SHA-256 in env var
+
+    if not validate_file_signature(db_path, expected_sig):
+        raise ValueError(f"⚠️ Signature mismatch! {db_path} may have been tampered with.")
+
+    conn = sqlite3.connect(db_path)
+    df = pd.read_sql_query(f"SELECT * FROM {table_name}", conn)
+    conn.close()
+    return df
+
+@st.cache_data(ttl=60)
+def get_evidence_logs():
+    return load_table("evidence_logs")
+
+@st.cache_data(ttl=60)
+def get_presence_logs():
+    return load_table("presence_logs")
+
+@st.cache_data(ttl=60)
+def get_telehealth_presence_logs():
+    return load_table("telehealth_presence_logs")
+
+
+
 
 # ========= Provider Role Definitions =========
 provider_roles = {
@@ -562,71 +614,94 @@ compatible_map = {
 }
 
 # ========= Diagnosis Severity Map ==========
+
 diagnosis_severity = {
-    "J18 (Pneumonia)": 3,
-    "F03 (Dementia)": 3,
-    "Z12 (Screening)": 2,
-    "I10 (Hypertension)": 2,
-    "E11 (Type 2 Diabetes)": 3,
-    "N40 (Benign Prostatic Hyperplasia)": 2,
-    "M54 (Back Pain)": 2,
-    "R07 (Chest Pain)": 3,
-    "R51 (Headache)": 2,
-    "Z00 (General Medical Exam)": 1,
-    
-    "R10 (Abdominal Pain)": 3,
-    "Z01 (Encounter for other special exam)": 1,
-    "R53 (Malaise and fatigue)": 2,
-    "Z09 (Follow-up exam after treatment)": 2,
-    "R63 (Symptoms related to nutrition/metabolism)": 2
+    "J18 (Pneumonia)": 0.5,
+    "F03 (Dementia)": 0.6,
+    "Z12 (Screening)": 0.1,
+    "I10 (Hypertension)": 0.4,
+    "E11 (Type 2 Diabetes)": 0.5,
+    "N40 (Benign Prostatic Hyperplasia)": 0.4,
+    "M54 (Back Pain)": 0.3,
+    "R07 (Chest Pain)": 0.7,
+    "R51 (Headache)": 0.3,
+    "Z00 (General Medical Exam)": 0.1,
+    "R10 (Abdominal Pain)": 0.6,
+    "Z01 (Encounter for other special exam)": 0.1,
+    "R53 (Malaise and fatigue)": 0.2,
+    "Z09 (Follow-up exam after treatment)": 0.1,
+    "R63 (Symptoms related to nutrition/metabolism)": 0.4
 }
 
+
 # ========= Service Severity Map ===============
+
 service_severity = {
-    "Chest CT": 4,
-    "X-Ray": 2,
-    "Blood Panel": 2,
-    "Cognitive Test": 2,
-    "Neurological Exam": 3,
-    "Brain scan": 4,
-    "Colonoscopy": 4,
-    "Mammogram": 3,
-    "Blood Pressure Check": 1,
-    "EKG": 2,
-    "Basic X-Ray": 2,
-    "Blood Glucose Test": 2,
-    "Foot Exam": 1,
-    "Eye Exam": 2,
-    "Prostate Exam": 2,
-    "Urinalysis": 2,
-    "Physical Therapy": 3,
-    "MRI": 4,
-    "Chest X-Ray": 2,
-    "Cardiology Referral": 3,
-    "Basic Physical": 1,
-    "Vision Test": 1,
-    "Vaccination": 1,
-    "Abdominal Ultrasound": 3,
-    "CT Abdomen": 4,
-    "CBC": 2,
-    "Thyroid Panel": 2,
-    "Physical Exam": 1,
-    "Follow-up Visit": 1,
-    "Imaging Follow-up": 3,
-    "Lab Recheck": 2,
-    "Nutrition Assessment": 2,
-    "Metabolic Panel": 2
+    "Chest CT": 0.7,
+    "X-Ray": 0.3,
+    "Blood Panel": 0.2,
+    "Cognitive Test": 0.4,
+    "Neurological Exam": 0.6,
+    "Brain scan": 0.8,
+    "Colonoscopy": 0.5,
+    "Mammogram": 0.4,
+    "Blood Pressure Check": 0.1,
+    "EKG": 0.2,
+    "Basic X-Ray": 0.3,
+    "Blood Glucose Test": 0.2,
+    "Foot Exam": 0.1,
+    "Eye Exam": 0.2,
+    "Prostate Exam": 0.4,
+    "Urinalysis": 0.2,
+    "Physical Therapy": 0.5,
+    "MRI": 0.8,
+    "Chest X-Ray": 0.3,
+    "Cardiology Referral": 0.6,
+    "Basic Physical": 0.1,
+    "Vision Test": 0.1,
+    "Vaccination": 0.1,
+    "Abdominal Ultrasound": 0.5,
+    "CT Abdomen": 0.7,
+    "CBC": 0.2,
+    "Thyroid Panel": 0.3,
+    "Physical Exam": 0.1,
+    "Follow-up Visit": 0.1,
+    "Imaging Follow-up": 0.3,
+    "Lab Recheck": 0.2,
+    "Nutrition Assessment": 0.2,
+    "Metabolic Panel": 0.3
 }
+
+incompatible_pairs = [
+  # Imaging
+  ["Chest CT", "Chest X-Ray"],
+  ["Abdominal CT", "Abdominal Ultrasound"],
+  ["MRI Brain", "Brain CT"],
+
+  # Labs
+  ["Basic Blood Panel", "CBC"],
+  ["Comprehensive Metabolic Panel", "Basic Metabolic Panel"],
+  ["Blood Panel", "Lab Panel"],
+
+  # Screenings
+  ["Screening Mammogram", "Diagnostic Mammogram"],
+  ["Routine Colonoscopy", "Follow-up Colonoscopy"],
+  ["General Medical Exam", "Preventive Health Exam"],
+
+  # Cognitive/Neuro
+  ["Cognitive Test", "Neurological Exam"],
+  ["Cognitive Test", "Brain MRI"]
+]
 
 
 # ========= Sample Presence Logs for In-person Visits =========
-presence_logs = pd.read_csv("data/presence_logs.csv")
+presence_logs = get_presence_logs()
 
 # ========= Sample Presence Logs for Telehealth or Remote Services =========
-telehealth_presence_logs = pd.read_csv("data/telehealth_presence_logs.csv")
+telehealth_presence_logs = get_telehealth_presence_logs()
 
 # ========= a service was actually provided # =========
-evidence_logs = pd.read_csv("data/evidence_logs.csv") 
+evidence_logs = get_evidence_logs()
 
 
 

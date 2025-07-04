@@ -5,9 +5,8 @@ import altair as alt
 from datetime import datetime, timedelta
 from historical_data_generator import generate_dataset
 
-history_df = generate_dataset(num_clean=250*7, dhour=24*7, general=True)
 
-def render():
+def render(history_df):
     
     # Aggregate history_df to provider-level summary
     provider_df = history_df.groupby("Provider ID").agg({

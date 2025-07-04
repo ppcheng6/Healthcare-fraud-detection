@@ -5,7 +5,7 @@ tier1:
     field: patient_id
     dataset: revoked_beneficiaries
     category: 1.Ineligible Beneficiaries
-    indicator: "🚫 Insurance mismatch: Patient ID found in revoked beneficiary list (+0.30)"
+    indicator: "🚫 Insurance mismatch: Patient ID found in revoked beneficiary list (+0.51)"
 
   - name: service for deceased patient
     description: Service for deceased patient
@@ -13,7 +13,7 @@ tier1:
     field: patient_id
     dataset: deceased_patients
     category: 1.Ineligible Beneficiaries
-    indicator: "🪦 Patient status: Claim submitted for deceased individual (+0.35)"
+    indicator: "🪦 Patient status: Claim submitted for deceased individual (+0.55)"
 
   - name: service for absent/not-present patient
     description: Service for absent/not-present patient
@@ -29,7 +29,7 @@ tier1:
     field: provider_id
     dataset: revoked_providers
     category: 2.Ineligible or Unauthorized Providers
-    indicator: "🚫 License revoked: Provider listed in revoked providers registry (+0.33)"
+    indicator: "🚫 License revoked: Provider listed in revoked providers registry (+0.53)"
 
   - name: Service by dead or absent provider
     description: Service by dead or absent provider
@@ -37,7 +37,7 @@ tier1:
     field: provider_id
     dataset: absent_providers
     category: 2.Ineligible or Unauthorized Providers
-    indicator: "🪦 Provider status: Claim submitted by deceased or absent provider (+0.30)"
+    indicator: "🪦 Provider status: Claim submitted by deceased or absent provider (+0.52)"
 
   - name: Provider (e.g. nurse) not authorized for  service
     description: Provider not authorized to perform service type
@@ -67,6 +67,7 @@ tier1:
   - name: service for multiple services at the same time frame
     description: Multiple services overlapping in time for same provider
     type: overlap_service_check
+    threshold_minutes: 30
     category: 5.Time or Location Impossibilities
     indicator: "🕒 Overlapping time: Two services billed within same hour by provider (+0.22)"    
 
@@ -94,6 +95,7 @@ tier1:
   - name: service for additional days
     description: Claiming for more service days than required
     type: extra_day_billing_check
+    threshold_days: 1
     category: 4.Service Duplication
     indicator: "📅 Duration mismatch: Extra days billed beyond clinical necessity (+0.18)"
 
@@ -123,10 +125,14 @@ tier1:
     indicator: "🧪 Unnecessary test: No clinical basis for ordered lab test (+0.19)"
 
   - name: service for multiple unnecessary services/tests
-    description: Multiple imaging services ordered with no justification
-    type: redundant_test_check
+    description: Multiple unnecessaray services ordered with no justification
+    type: multiple_unnecessary_services
+    params:
+        incompatible_pairs:
+          - ["Chest CT", "Chest X-Ray"]
+          - ["CBC", "Basic Blood Panel"]
     category: 7.Medically Unnecessary Services
-    indicator: "🩻 Redundant imaging: Multiple overlapping scans without justification (+0.21)"
+    indicator: "🩻 Redundant imaging: Multiple ounnecessary services without justification (+0.21)"
 
   - name: Kickback payment schemes involving providers/patients
     description: Kickback or reward schemes detected between providers

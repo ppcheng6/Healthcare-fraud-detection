@@ -1,333 +1,416 @@
-# ai_model.py
+# ai_model.py 
+
 import pandas as pd
 import numpy as np
 from sklearn.preprocessing import MinMaxScaler
 from sklearn.ensemble import IsolationForest
 import networkx as nx
-from data_set import diagnosis_service_map, screening_cpts, clinical_intervals
-from data_set import low_severity_dx, cpt_icd_frequency, compatible_map
+
+from data_set import (
+    diagnosis_service_map, screening_cpts, clinical_intervals,
+    cpt_icd_frequency, compatible_map, provider_roles, allowed_roles,
+    incompatible_pairs, diagnosis_severity, service_severity
+)
+
+# Enable explicit type safety
+pd.set_option('future.no_silent_downcasting', True)
+
+# ================================
+# Utilities
+# ================================
 
 def normalize(score, min_val, max_val):
-    return (score - min_val) / (max_val - min_val + 1e-6)
+    """ Normalize score safely between 0 and 1 """
+    if max_val - min_val < 1e-6:
+        return 0.0
+    return (score - min_val) / (max_val - min_val)
+
+def train_isolation_forest(features, contamination=0.1):
+    """ Train Isolation Forest & return normalized score for last row """
+    scaler = MinMaxScaler()
+    scaled = scaler.fit_transform(features)
+    clf = IsolationForest(contamination=contamination, random_state=42)
+    clf.fit(scaled)
+    scores = -clf.decision_function(scaled)
+    return normalize(scores[-1], scores.min(), scores.max())
+
+def safe_train_if_enough_data(features_df, min_rows=10):
+    if len(features_df) < min_rows:
+        return 0.0
+    return train_isolation_forest(features_df)
+
+# ================================
+# Kickback Scheme Detection
+# ================================
 
 def kickback_scheme(df):
-    
-    df.rename(columns={
-        'Patient ID': 'patient_id',
-        'Provider ID': 'provider_id',
-        'Diagnosis': 'icd_code',
-        'Type of service': 'cpt_code',
-        'Date': 'service_date'
-    }, inplace=True)
-
-    # Simulate 'secondary_provider_id'
-    provider_pool = df['provider_id'].unique()
-    df['secondary_provider_id'] = df['provider_id'].apply(
-        lambda x: np.random.choice([p for p in provider_pool if p != x]) if len(provider_pool) > 1 else x
-    )
-
-    # Kickback pattern risk score
-    pair_counts = df.groupby(['provider_id', 'secondary_provider_id'])['patient_id'].nunique().reset_index()
-    pair_counts.columns = ['provider_id', 'secondary_provider_id', 'unique_patient_count']
+    """ Highly optimized: no merges, no NetworkX, minimal groupby """
     scaler = MinMaxScaler()
-    pair_counts['kickback_pattern_risk_score'] = scaler.fit_transform(pair_counts[['unique_patient_count']])
-    df = df.merge(pair_counts, on=['provider_id', 'secondary_provider_id'], how='left')
+    last_row = df.iloc[-1]
+    try:
+        historical_kickback_data = df['kickback'][:-1].values
+    except:
+        historical_kickback_data = np.array([0.0])
 
-    # Request-referral consistency score (uses updated ICD–CPT mapping)
-    df['request_referral_consistency_score'] = df.apply(
-        lambda r: 0.33 if r['cpt_code'] in diagnosis_service_map.get(r['icd_code'], []) else 0.0,
-        axis=1
-    )
+    if 'Vendor' in df.columns:
+        # Count unique patients for this (provider_id, Vendor)
+        group_counts = df.groupby(['provider_id', 'Vendor'])['patient_id'].nunique()
+        unique_patient_count = group_counts.get((last_row['provider_id'], last_row['Vendor']), 0)
 
-    # Anomalous network score
-    G = nx.DiGraph()
-    G.add_edges_from(zip(df['provider_id'], df['secondary_provider_id']))
-    centrality = nx.degree_centrality(G)
-    df['anomalous_provider_network_score'] = df['provider_id'].map(centrality)
+        # Scale using MinMax
+        scaled = scaler.fit_transform(group_counts.values.reshape(-1, 1)).flatten()
+        kickback_pattern = scaled[
+            np.where(group_counts.index == (last_row['provider_id'], last_row['Vendor']))[0][0]
+        ] if (last_row['provider_id'], last_row['Vendor']) in group_counts.index else 0.0
 
-    # Composite fraud signal
-    df['fraud_signal_raw'] = (
-        df['kickback_pattern_risk_score'] +
-        df['anomalous_provider_network_score']
-    )
+        # Network score — fast version: degree centrality = (# unique Vendors connected) / (total Vendors - 1)
+        unique_connections = df[df['provider_id'] == last_row['provider_id']]['Vendor'].nunique()
+        possible_connections = df['Vendor'].nunique() - 1
+        network_score = unique_connections / possible_connections if possible_connections > 0 else 0.0
 
-    score = df.iloc[-1]['fraud_signal_raw']
-    normalized_score = normalize(score, df['fraud_signal_raw'].min(), df['fraud_signal_raw'].max())
-    return float(0.2 * normalized_score)
-
-def multiple_unnecessary_services(df_full):
-    
-    # Feature engineering
-    df_full['service_count'] = df_full.groupby(['patient_id', 'service_date'])['cpt_code'].transform('count')
-    df_full['unique_services_count'] = df_full.groupby(['patient_id', 'service_date'])['cpt_code'].transform('nunique')
-
-    # Extract features
-    features = df_full[['service_count', 'unique_services_count']].astype(float)
-
-    # Scale
-    scaler = MinMaxScaler()
-    features_scaled = scaler.fit_transform(features)
-
-    # Train only on historical data (excluding new row)
-    clf = IsolationForest(contamination=0.15, random_state=42)
-    clf.fit(features_scaled[:-1])  # exclude last row
-
-    # Score the new row
-    score = -clf.decision_function([features_scaled[-1]])[0]  # higher = more anomalous
-
-    threshold_low = 0.1   # Normal
-    threshold_high = 0.6  # Very anomalous
-
-    if score <= threshold_low:
-        return 0.0  # Normal
-    elif score >= threshold_high:
-        return 1.0  # Very anomalous
     else:
-        # Linear scale between thresholds
-        return (score - threshold_low) / (threshold_high - threshold_low)
+        group_counts = df.groupby(['provider_id', 'patient_id']).size()
+        visit_count = group_counts.get((last_row['provider_id'], last_row['patient_id']), 0)
 
-def unnecessary_lab_tests_completed(df_full):
+        scaled = scaler.fit_transform(group_counts.values.reshape(-1, 1)).flatten()
+        kickback_pattern = scaled[
+            np.where(group_counts.index == (last_row['provider_id'], last_row['patient_id']))[0][0]
+        ] if (last_row['provider_id'], last_row['patient_id']) in group_counts.index else 0.0
+
+        network_score = 0.0
+
+    fraud_signal = kickback_pattern + network_score
+
+    all_signals = historical_kickback_data.tolist()
+    all_signals.append(fraud_signal)  # same offset for normalization
+    score = normalize(fraud_signal, min(all_signals), max(all_signals))
     
-    df_full['service_date'] = pd.to_datetime(df_full['service_date'])
+    # update last row's kickback value
+    df.at[df.index[-1], 'kickback'] = fraud_signal
+    
+    return score
 
-    # Provider volume rank
-    provider_rank = df_full['provider_id'].value_counts().rank(ascending=False).to_dict()
-    df_full['provider_test_volume_rank'] = df_full['provider_id'].map(provider_rank).astype(int)
+# ================================
+# Multiple Unnecessary Services
+# ================================
 
-    # Compatibility score
-    df_full['procedure_diagnosis_compatibility_score'] = df_full.apply(
-        lambda r: compatible_map.get(
-            (r['icd_code'], r['cpt_code']),
-            np.round(np.random.uniform(0.1, 0.5), 2)
-        ), axis=1
-    )
-
-    # In-guideline flag
-    df_full['is_test_in_guideline'] = (df_full['procedure_diagnosis_compatibility_score'] >= 0.6).astype(int)
-
-    # Calculate test frequency and recency
-    def test_stats(r):
-        patient_id = r['patient_id']
-        cpt_code = r['cpt_code']
-        current_date = r['service_date']
-        past = df_full[
-            (df_full['patient_id'] == patient_id) &
-            (df_full['cpt_code'] == cpt_code) &
-            (df_full['service_date'] < current_date)
-        ]
-        freq_30d = past[past['service_date'] >= current_date - pd.Timedelta(days=30)].shape[0]
-        recent_days = (current_date - past['service_date'].max()).days if not past.empty else np.nan
-        return pd.Series([freq_30d, recent_days])
-
-    df_full[['test_frequency_30d', 'recent_test_same_type_days']] = df_full.apply(
-        lambda row: test_stats(row), axis=1
-    )
-
-    # Feature engineering
-    df_full['redundant_test_flag'] = (df_full['recent_test_same_type_days'] < 7).astype(int)
-    df_full['overused_provider_flag'] = (df_full['provider_test_volume_rank'] < 10).astype(int)
-    df_full['low_medical_justification'] = (df_full['procedure_diagnosis_compatibility_score'] < 0.3).astype(int)
-
-    # Normalize test frequency
-    df_full['test_frequency_30d'] = df_full['test_frequency_30d'].fillna(0)
-    scaler = MinMaxScaler()
-    df_full['scaled_test_frequency'] = scaler.fit_transform(df_full[['test_frequency_30d']])
-
-    # Prepare feature set
-    features = [
-        'scaled_test_frequency',
-        'redundant_test_flag',
-        'overused_provider_flag',
-        'low_medical_justification',
-        'is_test_in_guideline'
+def multiple_unnecessary_services(df):
+    """ Detect redundant services using Isolation Forest """
+    
+    historical_multiple_unnecessary_features_df = df[['num_services', 'redundant', 'avg_compatibility', 'duplicate']][:-1]
+    
+    # The current df contains only new data (or a batch), so:
+    last_row = df.iloc[-1]
+    
+    # Get the group for last row
+    last_group_key = (last_row['patient_id'], last_row['provider_id'], last_row['service_date'])
+    group = df[
+        (df['patient_id'] == last_group_key[0]) &
+        (df['provider_id'] == last_group_key[1]) &
+        (df['service_date'] == last_group_key[2])
     ]
-
-    # Train Isolation Forest on existing data
-    clf = IsolationForest(contamination=0.15, random_state=42)
-    clf.fit(df_full[features][:-1])  # exclude the new row
-
-    # Score the new row
-    score = -clf.decision_function([df_full[features].iloc[-1]])[0]
-
-    # Map to [0, 1] range
-    threshold_low = 0.1   # Normal
-    threshold_high = 0.6  # Highly anomalous
-
-    if score <= threshold_low:
-        return 0.0
-    elif score >= threshold_high:
-        return 1.0
-    else:
-        return (score - threshold_low) / (threshold_high - threshold_low)
-
-def up_coding_serverice(df_full):
     
-    # Add upcoding-relevant fields
-    np.random.seed(42)
-    df_full['patient_age'] = np.random.randint(1, 90, len(df_full))
-    df_full['patient_gender'] = np.random.choice(['M', 'F'], len(df_full))
-    df_full['diagnosis_severity_score'] = np.clip(np.random.normal(loc=0.5, scale=0.2, size=len(df_full)), 0, 1)
-    df_full['procedure_complexity_score'] = np.clip(np.random.normal(loc=0.5, scale=0.2, size=len(df_full)), 0, 1)
-    df_full['provider_scope_score'] = np.random.uniform(0.0, 1.0, len(df_full))
-    df_full['service_duration_minutes'] = np.random.normal(loc=30, scale=10, size=len(df_full))
+    services = group['cpt_code'].tolist()
+    dx = group['icd_code'].iloc[0]
+    num_services = len(services)
+    redundant = sum(1 for pair in incompatible_pairs if all(s in services for s in pair))
+    avg_compatibility = np.mean([
+        1.0 if s in diagnosis_service_map.get(dx, []) else 0.0 for s in services
+    ])
+    duplicate = int(len(services) != len(set(services)))
     
-    # Feature Engineering
-    df_full['age_diagnosis_flag'] = np.where((df_full['patient_age'] < 18) & (df_full['icd_code'] == 'ICD3'), 1, 0)
-    df_full['severity_to_complexity_ratio'] = df_full['procedure_complexity_score'] / (df_full['diagnosis_severity_score'] + 1e-6)
-    df_full['duration_to_complexity_ratio'] = df_full['service_duration_minutes'] / (df_full['procedure_complexity_score'] + 1e-6)
-    df_full['scope_violation_flag'] = (df_full['provider_scope_score'] < 0.3).astype(int)
-    
-    # Normalize key ratios
-    scaler = MinMaxScaler()
-    scaled_features = scaler.fit_transform(df_full[['severity_to_complexity_ratio', 'duration_to_complexity_ratio']])
-    df_full[['scaled_severity_to_complexity_ratio', 'scaled_duration_to_complexity_ratio']] = scaled_features
-    
-    # Anomaly Detection using Isolation Forest
-    features_for_model = [
-        'scaled_severity_to_complexity_ratio',
-        'scaled_duration_to_complexity_ratio',
-        'age_diagnosis_flag',
-        'scope_violation_flag'
-    ]
-    model = IsolationForest(contamination=0.5, random_state=42)
-    df_full['anomaly_score'] = model.fit_predict(df_full[features_for_model])
-    df_full['is_upcoding_service_fraud'] = df_full['anomaly_score'] == -1
-    
-    upcoding_service_fraud = df_full.iloc[-1]['is_upcoding_service_fraud']
-    #return bool(upcoding_service_fraud)   
-    
-    scores = model.decision_function(df_full[features_for_model])
-    score = scores[-1]
-    normalized_score = (score - scores.min()) / (scores.max() - scores.min() + 1e-6)
-    return float(1 - normalized_score)
-
-def waste_detection(df_full):
-        
-    # Ensure correct data types
-    df_full['service_date'] = pd.to_datetime(df_full['service_date'])
-    
-    
-    # Repeat Test Interval Violation
-    df_full = df_full.sort_values(by=['patient_id', 'cpt_code', 'service_date'])
-    df_full['prev_date'] = df_full.groupby(['patient_id', 'cpt_code'])['service_date'].shift(1)
-    df_full['days_since_last'] = (df_full['service_date'] - df_full['prev_date']).dt.days
-    df_full['repeat_test_interval_violation'] = df_full.apply(
-        lambda row: 1 if row['cpt_code'] in clinical_intervals and pd.notna(row['days_since_last']) and row['days_since_last'] < clinical_intervals[row['cpt_code']] else 0,
-        axis=1
+    new_features = pd.DataFrame(
+        [[num_services, redundant, avg_compatibility, duplicate]],
+        columns=['num_services', 'redundant', 'avg_compatibility', 'duplicate']
     )
-    
-    # Clinical Frequency Violation Flag
-    pt_visits = df_full.groupby(['patient_id', 'cpt_code', 'icd_code']).size().reset_index(name='visit_count')
-    df_full = df_full.merge(pt_visits, on=['patient_id', 'cpt_code', 'icd_code'], how='left')
-    df_full['clinical_frequency_violation_flag'] = df_full.apply(
-        lambda row: 1 if (row['cpt_code'], row['icd_code']) in cpt_icd_frequency and row['visit_count'] > cpt_icd_frequency[(row['cpt_code'], row['icd_code'])] else 0,
-        axis=1
-    )
-    
-   
-    # Over Threshold Routine Screening
-    screen_counts = df_full[df_full['cpt_code'].isin(screening_cpts)].groupby(['patient_id', 'cpt_code'])['service_date'].count().reset_index(name='screen_count')
-    df_full = df_full.merge(screen_counts, on=['patient_id', 'cpt_code'], how='left')
-    df_full['screen_count'] = df_full['screen_count'].fillna(0)
-    df_full['over_threshold_routine_screening'] = df_full.apply(
-        lambda row: 1 if row['cpt_code'] in screening_cpts and row['screen_count'] > 1 else 0,
-        axis=1
-    )
-    
-    # Scaled Provider Utilization
-    provider_volume = df_full.groupby('provider_id').size().reset_index(name='daily_service_volume')
-    scaler = MinMaxScaler()
-    provider_volume['scaled_provider_utilization'] = scaler.fit_transform(provider_volume[['daily_service_volume']])
-    df_full = df_full.merge(provider_volume[['provider_id', 'scaled_provider_utilization']], on='provider_id', how='left')
-    
-    # AI-Based Waste Detection (Unsupervised Learning)
-    anomaly_features = ['repeat_test_interval_violation', 'over_threshold_routine_screening',
-                        'clinical_frequency_violation_flag', 'scaled_provider_utilization']
-    
-    df_full[anomaly_features] = df_full[anomaly_features].fillna(0)
-    
-    iso_forest = IsolationForest(contamination=0.5, random_state=42)
-    df_full['ai_anomaly_flag'] = iso_forest.fit_predict(df_full[anomaly_features])
-    df_full['ai_anomaly_flag'] = df_full['ai_anomaly_flag'].apply(lambda x: 1 if x == -1 else 0)
-    
-    # Waste Score (manual rule-based scoring)
-    df_full['waste_score'] = (
-        10 * df_full['repeat_test_interval_violation'] +
-        15 * df_full['over_threshold_routine_screening'] +
-        10 * df_full['clinical_frequency_violation_flag'] 
+
+    all_features = pd.concat([historical_multiple_unnecessary_features_df, new_features], ignore_index=True)
+
+    score = safe_train_if_enough_data(all_features)
        
+    #update last row's feature values
+    df.loc[df.index[-1], ['num_services', 'redundant', 'avg_compatibility', 'duplicate']] =  [num_services, redundant, avg_compatibility, duplicate]
+    return score
+
+# ================================
+# Unnecessary Lab Tests Detection
+# ================================
+
+def unnecessary_lab_tests_completed(df):
+    
+    """Detect redundant lab tests: only compute features for last row"""
+
+    df['service_date'] = pd.to_datetime(df['service_date'])
+    last_row = df.iloc[-1]
+    
+    historical_unnecessary_lab_features_df = df[['freq_30d', 'redundant_flag', 'overused_provider', 'low_justification',
+            'guideline']][:-1]
+    
+    # --- Compute features for last row ---
+    # Compatibility
+    compatibility = compatible_map.get(
+        (last_row['icd_code'], last_row['cpt_code']),
+        np.random.uniform(0.1, 0.5)
     )
+    guideline = int(compatibility >= 0.6)
     
-    # Waste Classification (top 15% rule-based)
-    threshold = df_full['waste_score'].quantile(0.85)
-    df_full['is_wasteful_practice'] = df_full['waste_score'] > threshold
+    # Test stats
+    patient_id = last_row['patient_id']
+    cpt_code = last_row['cpt_code']
+    service_date = last_row['service_date']
     
-    # Final Flag combining rule-based and AI-based detection
-    df_full['final_waste_flag'] = ((df_full['ai_anomaly_flag'] == 1) | (df_full['is_wasteful_practice'])).astype(int)
-    
-    waste = df_full.iloc[-1]['final_waste_flag']
-    #return bool(waste)   
-    
-    # Normalize waste_score
-    waste_score = df_full.iloc[-1]['waste_score']
-    max_waste = df_full['waste_score'].max()
-    min_waste = df_full['waste_score'].min()
-    rule_score_norm = (waste_score - min_waste) / (max_waste - min_waste + 1e-6)
-    
-    # Isolation Forest score
-    scores = iso_forest.decision_function(df_full[anomaly_features])
-    ai_score = scores[-1]
-    ai_score_norm = (ai_score - scores.min()) / (scores.max() - scores.min() + 1e-6)
-    
-    # Combine (e.g., weighted average)
-    final_score = 0.6 * (1 - ai_score_norm) + 0.4 * rule_score_norm
-    return float(final_score)
-
-def abuse_detection(df_full):
-
-    df_full['service_date'] = pd.to_datetime(df_full['service_date'], errors='coerce')
-
-    # Excessive same-day services per patient
-    same_day_counts = df_full.groupby(['patient_id', 'service_date'])['cpt_code'].nunique().reset_index(name='cpt_count')
-    df_full = df_full.merge(same_day_counts, on=['patient_id', 'service_date'], how='left')
-    df_full['excessive_same_day_services'] = (df_full['cpt_count'] > 3).astype(int)
-
-    # Weekly excessive referrals per provider
-    df_full['week'] = df_full['service_date'].dt.to_period('W').astype(str)
-    weekly_referrals = df_full.groupby(['provider_id', 'week'])['patient_id'].nunique().reset_index(name='weekly_referrals')
-    weekly_referrals['excessive_referrals'] = (weekly_referrals['weekly_referrals'] > 10).astype(int)
-    df_full = df_full.merge(weekly_referrals[['provider_id', 'week', 'excessive_referrals']], on=['provider_id', 'week'], how='left')
-
-    # Default flags assumed to be 0 (could be engineered further in a real pipeline)
-    for col in ['upcoding_flag', 'modifier_abuse_flag', 'vague_dx_to_high_proc_flag', 'high_cost_low_need']:
-        if col not in df_full.columns:
-            df_full[col] = 0
-
-    # Fill NA
-    feature_cols = [
-        'upcoding_flag',
-        'modifier_abuse_flag',
-        'vague_dx_to_high_proc_flag',
-        'excessive_same_day_services',
-        'excessive_referrals',
-        'high_cost_low_need'
+    past = df[
+        (df['patient_id'] == patient_id) &
+        (df['cpt_code'] == cpt_code) &
+        (df['service_date'] < service_date)
     ]
-    df_full[feature_cols] = df_full[feature_cols].fillna(0)
-
-    # Train Isolation Forest (exclude the new row)
-    model = IsolationForest(contamination=0.5, random_state=42)
-    model.fit(df_full[feature_cols][:-1])
-
-    # Decision score for the new row
-    score = -model.decision_function([df_full[feature_cols].iloc[-1]])[0]
-
-    # Normalize score to 0–1
-    threshold_low = 0.1   # Normal
-    threshold_high = 0.6  # Highly anomalous
-
-    if score <= threshold_low:
-        return 0.0
-    elif score >= threshold_high:
-        return 1.0
+    freq_30d = past[
+        past['service_date'] >= service_date - pd.Timedelta(days=30)
+    ].shape[0]
+    
+    if not past.empty:
+        recent_days = (service_date - past['service_date'].max()).days
     else:
-        return (score - threshold_low) / (threshold_high - threshold_low)
+        recent_days = np.nan
+    
+    redundant_flag = int(recent_days < 7) if not np.isnan(recent_days) else 0
+    
+    # Overused provider
+    provider_counts = df['provider_id'].value_counts()
+    provider_rank = provider_counts.rank(ascending=False).get(last_row['provider_id'], np.nan)
+    overused_provider = int(provider_rank < 10) if not np.isnan(provider_rank) else 0
+    
+    low_justification = int(compatibility < 0.3)
+    
+    # --- Build new features row ---
+    new_features = pd.DataFrame(
+        [[
+            freq_30d,
+            redundant_flag,
+            overused_provider,
+            low_justification,
+            guideline
+        ]],
+        columns=[
+            'freq_30d',
+            'redundant_flag',
+            'overused_provider',
+            'low_justification',
+            'guideline'
+        ]
+    ).fillna(0).infer_objects(copy=False)
+    
+    # --- Combine with historical features ---
+    all_features = pd.concat([historical_unnecessary_lab_features_df, new_features], ignore_index=True)
+    
+    #update last row's feature values
+    df.loc[df.index[-1], ['freq_30d', 'redundant_flag', 'overused_provider', 'low_justification',
+            'guideline']] =  [freq_30d, redundant_flag, overused_provider, low_justification, guideline]
+    
+    return safe_train_if_enough_data(all_features)
+       
+
+# ================================
+# Upcoding Service Detection
+# ================================
+
+def up_coding_service(df):
+    """ Detect upcoding risk """
+
+    last_row = df.iloc[-1]
+    historical_upcoading_features_df = df[['severity_ratio', 'scope_violation', 'age_flag']][:-1]
+
+    # Provider scope
+    provider_id = last_row['provider_id']
+    cpt_code = last_row['cpt_code']
+    role = provider_roles.get(provider_id, '')
+    scope_allowed = allowed_roles.get(cpt_code, [])
+    provider_scope = 1.0 if role in scope_allowed else 0.0
+
+    # Diagnosis & service severity
+    icd_code = last_row['icd_code']
+    dx_severity = diagnosis_severity.get(icd_code, 0.5)
+    svc_complexity = service_severity.get(cpt_code, 0.5)
+    severity_ratio = abs(svc_complexity - dx_severity)
+
+    # Scope violation
+    scope_violation = int(provider_scope < 0.3)
+
+    # Age flag
+    patient_age = last_row.get('patient_age', 45)
+    age_flag = int((patient_age < 18) and (icd_code == 'ICD3'))
+
+    # Combine new features
+    new_features = pd.DataFrame(
+        [[severity_ratio, scope_violation, age_flag]],
+        columns=['severity_ratio', 'scope_violation', 'age_flag']
+    )
+
+    # Combine with historical
+    all_features = pd.concat([historical_upcoading_features_df, new_features], ignore_index=True)
+    
+    #update last row's feature values
+    df.loc[df.index[-1], ['severity_ratio', 'scope_violation', 'age_flag']] =  [severity_ratio, scope_violation, age_flag]
+    
+    return safe_train_if_enough_data(all_features)
+
+
+# ================================
+# Waste Detection
+# ================================
+
+def waste_detection(df):
+    """ Detect waste """
+
+    df['service_date'] = pd.to_datetime(df['service_date'])
+    last_row = df.iloc[-1]
+    
+    historical_waste_features_df = df[['repeat_violation', 'freq_violation', 'over_screening', 'provider_util']][:-1]
+
+    # --- repeat_violation ---
+    patient_id = last_row['patient_id']
+    cpt_code = last_row['cpt_code']
+    service_date = last_row['service_date']
+
+    past = df[
+        (df['patient_id'] == patient_id) &
+        (df['cpt_code'] == cpt_code) &
+        (df['service_date'] < service_date)
+    ].sort_values('service_date')
+
+    if not past.empty:
+        prev_date = past['service_date'].max()
+        days_since = (service_date - prev_date).days
+    else:
+        days_since = np.nan
+
+    repeat_violation = int(
+        (cpt_code in clinical_intervals)
+        and pd.notna(days_since)
+        and days_since < clinical_intervals[cpt_code]
+    )
+
+    # --- freq_violation ---
+    pt_visits = df[
+        (df['patient_id'] == patient_id) &
+        (df['cpt_code'] == cpt_code) &
+        (df['icd_code'] == last_row['icd_code'])
+    ].shape[0]
+
+    freq_violation = int(
+        (cpt_code, last_row['icd_code']) in cpt_icd_frequency
+        and pt_visits > cpt_icd_frequency[(cpt_code, last_row['icd_code'])]
+    )
+
+    # --- over_screening ---
+    if cpt_code in screening_cpts:
+        screen_count = df[
+            (df['patient_id'] == patient_id) &
+            (df['cpt_code'] == cpt_code)
+        ].shape[0]
+    else:
+        screen_count = 0
+
+    over_screening = int(screen_count > 1)
+
+    # --- provider_util ---
+    provider_id = last_row['provider_id']
+    provider_daily = df[
+        (df['provider_id'] == provider_id) &
+        (df['service_date'] == service_date)
+    ].shape[0]
+
+    # For min-max scaling, you need historical daily volumes:
+    # Use your historical_features_df or other lookup table for min/max
+    # Here’s a simple version:
+    historical_daily_volumes = historical_waste_features_df['provider_util'].tolist()
+    all_daily_volumes = historical_daily_volumes + [provider_daily]
+
+    scaler = MinMaxScaler()
+    provider_util_scaled = scaler.fit_transform(
+        np.array(all_daily_volumes).reshape(-1, 1)
+    ).flatten()[-1]
+
+    # --- Final features for last row ---
+    new_features = pd.DataFrame(
+        [[repeat_violation, freq_violation, over_screening, provider_util_scaled]],
+        columns=['repeat_violation', 'freq_violation', 'over_screening', 'provider_util']
+    )
+
+    # --- Combine with historical ---
+    all_features = pd.concat([historical_waste_features_df, new_features], ignore_index=True).fillna(0).infer_objects()
+    
+    # update last row's feature values
+    df.loc[df.index[-1], ['repeat_violation', 'freq_violation', 'over_screening', 'provider_util']] =  [repeat_violation, freq_violation, over_screening, provider_util_scaled]
+    return safe_train_if_enough_data(all_features)
+
+
+# ================================
+# Abuse Detection 
+# ================================
+
+def abuse_detection(df):
+    """ Detect abuse """
+    
+    df['service_date'] = pd.to_datetime(df['service_date'])
+    last_row = df.iloc[-1]
+    
+    historical_abuse_features_df = df[['visit_count', 'repeat_same_service', 'provider_util', 'high_cost_flag']][:-1]
+
+    patient_id = last_row['patient_id']
+    provider_id = last_row['provider_id']
+    cpt_code = last_row['cpt_code']
+    service_date = last_row['service_date']
+
+    # --- visit_count for patient ---
+    visit_count = df[df['patient_id'] == patient_id].shape[0]
+
+    # --- high_cost_flag ---
+    high_cost_flag = int(cpt_code in ['High'])
+
+    # --- repeat_same_service ---
+    past_same_service = df[
+        (df['patient_id'] == patient_id) &
+        (df['cpt_code'] == cpt_code) &
+        (df['service_date'] < service_date)
+    ]
+
+    if not past_same_service.empty:
+        prev_service_date = past_same_service['service_date'].max()
+        days_since = (service_date - prev_service_date).days
+    else:
+        days_since = np.nan
+
+    repeat_same_service = int(
+        pd.notna(days_since) and days_since < 30
+    )
+
+    # --- provider_util ---
+    daily_volume = df[
+        (df['provider_id'] == provider_id) &
+        (df['service_date'] == service_date)
+    ].shape[0]
+
+    # Combine with historical provider daily volumes for scaling
+    historical_daily_volumes = historical_abuse_features_df['provider_util'].tolist()
+    all_daily_volumes = historical_daily_volumes + [daily_volume]
+
+    scaler = MinMaxScaler()
+    provider_util_scaled = scaler.fit_transform(
+        np.array(all_daily_volumes).reshape(-1, 1)
+    ).flatten()[-1]
+
+    # --- Final features for last row ---
+    new_features = pd.DataFrame(
+        [[visit_count, repeat_same_service, provider_util_scaled, high_cost_flag]],
+        columns=['visit_count', 'repeat_same_service', 'provider_util', 'high_cost_flag']
+    )
+
+    # --- Combine with historical ---
+    all_features = pd.concat([historical_abuse_features_df, new_features], ignore_index=True).fillna(0).infer_objects()
+
+    # update last row's feature values
+    df.loc[df.index[-1], ['visit_count', 'repeat_same_service', 'provider_util', 'high_cost_flag']] =  [visit_count, repeat_same_service, provider_util_scaled, high_cost_flag]
+    return safe_train_if_enough_data(all_features)
+    
+
