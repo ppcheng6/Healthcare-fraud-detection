@@ -7,6 +7,7 @@ import tempfile
 from pyvis.network import Network
 import networkx as nx
 
+
 # === Caching groupbys ===
 
 @st.cache_data(show_spinner="Grouping fraud trends...")
