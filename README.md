@@ -107,6 +107,7 @@ pip install -r requirements.txt
 │   │                           # Includes rule-based, hybrid, and AI model outputs.
 │   │                           # Supports collapsible sections and provider-level context.
 ├── lib/                        # lib for Network Graph
+├── models/                     # AI models
 ├── data/
 │   ├── history_data.db        # 📚 Primary SQLite database for storing historical dataset.
 │   ├── synthetic_dataset.db   # 🧬 dataset for valid and invalid
