@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 from historical_data_generator import generate_dataset
 
 
+
 def render(history_df):
     
     # Aggregate history_df to provider-level summary
