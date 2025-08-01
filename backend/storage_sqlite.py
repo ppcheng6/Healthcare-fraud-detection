@@ -4,6 +4,7 @@ import sqlite3
 from datetime import datetime
 import json
 
+
 DB_PATH = "fraud_detection_result/fraudshield.db"
 
 def init_db():
