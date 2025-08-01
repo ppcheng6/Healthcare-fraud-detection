@@ -99,6 +99,7 @@ def evaluate_full_pipeline(history_df, row):
         result['hybrid_kickback_alert'] =  [pattern_scores.get('kickback_alert', 'Kickback Pattern')]
         
 
+
     if result['AI_multiple_unnecessary_services_fraud_score'] > 0.6 and pattern_scores.get('multiple_unnecessary_services', 0) > 0:
         result["fraud_score"] += pattern_scores['multiple_unnecessary_services']
         result["fraud_alerts"].append(pattern_scores.get('multiple_unnecessary_services_alert', 'Multiple Unnecessary Services'))
