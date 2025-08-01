@@ -9,6 +9,7 @@ from app_pages.dashboard_utils import calculate_qa_cp_metrics
 import matplotlib.pyplot as plt
 import seaborn as sns
 
+
 def render(dataset, history_df):
     st.title("🔍 Mid-Level Dashboard")
 
