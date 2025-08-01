@@ -1,0 +1,13 @@
+pandas
+streamlit
+pyyaml
+numpy
+scikit-learn
+networkx
+altair
+pytest
+python-dotenv
+pyvis
+pydeck
+matplotlib
+seaborn
