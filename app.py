@@ -7,6 +7,7 @@ from backend.load_historical_data import load, load_dataset
 import warnings
 warnings.filterwarnings("ignore")
 
+
 require_login()
 if "history_df" not in st.session_state:
     st.session_state["history_df"] = load()
