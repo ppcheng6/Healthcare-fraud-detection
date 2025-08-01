@@ -1,14 +1,20 @@
 # app.py
 import streamlit as st
-from app_pages import home, try_demo, provider_view, dashboard
+from app_pages import home, cp_dashboard, mid_level_dashboard, expert_dashboard
 import hashlib
-from auth import require_login, show_user_info
-from load_historical_data import load
+from backend.auth import require_login, show_user_info
+from backend.load_historical_data import load, load_dataset
 import warnings
 warnings.filterwarnings("ignore")
 
 require_login()
-history_df = load()
+if "history_df" not in st.session_state:
+    st.session_state["history_df"] = load()
+    st.session_state["dataset"] = load_dataset(st.session_state["history_df"])
+
+# Now safely reuse them
+history_df = st.session_state["history_df"]
+dataset = st.session_state["dataset"]
 
 # Page config
 st.set_page_config(
@@ -58,9 +64,9 @@ page = st.sidebar.radio(
     "Go to",
     [
         "🏠 Home",
-        "💻 Try Demo",
-        "📊 Dashboard",
-        "🔍 Provider View",
+        "🗂️ CP Dashboard",
+        "🔍 Mid-Level Dashboard",
+        "🧠 Higher/Admin Dashboard",
         "❓ FAQ",
         "📬 Contact"
     ]
@@ -69,22 +75,15 @@ page = st.sidebar.radio(
 # Route pages
 if page == "🏠 Home":
     home.render()
-
-elif page == "💻 Try Demo":
+       
+elif page == "🗂️ CP Dashboard":
+    cp_dashboard.render(dataset)
     
-    provider_id = try_demo.render(history_df)
-    if provider_id:
-        st.session_state["provider_id"] = provider_id
-        
-elif page == "📊 Dashboard":
-    dashboard.render(history_df)
-
-elif page == "🔍 Provider View":
-    provider_id = st.session_state.get("provider_id", None)
-    if provider_id is None:
-        st.warning("⚠️ No provider selected yet. Please run the demo first.")
-    else:
-        provider_view.render(provider_id, history_df)
+elif page == "🔍 Mid-Level Dashboard":
+    mid_level_dashboard.render(dataset, history_df)
+    
+elif page == "🧠 Higher/Admin Dashboard":
+    expert_dashboard.render(dataset, history_df)
 
 elif page == "❓ FAQ":
     st.header("❓ Frequently Asked Questions")
