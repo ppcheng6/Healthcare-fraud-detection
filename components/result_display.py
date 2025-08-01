@@ -35,6 +35,7 @@ def show_detailed_result(result, dataset,  history_df,  T2 = False,  AI_display 
         # ✅ Rule-based alerts
         st.markdown("<h3>🧠 Rule-Based Explanation</h3>", unsafe_allow_html=True)
 
+
         def show_alerts(alert_list, title, icon):
             if alert_list:
                 st.markdown(f"<div class='section-box'><strong>{icon} {title} ({len(alert_list)} alerts)</strong>", unsafe_allow_html=True)
