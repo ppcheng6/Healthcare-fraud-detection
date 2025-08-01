@@ -1,7 +1,0 @@
-/* Style st.toggle (stCheckbox) label text */
-div[data-testid="stCheckbox"] div[data-testid="stWidgetLabel"] p {
-    font-family: Arial, sans-serif;
-    font-size: 32px;
-    color: Blue;
-}
-    
