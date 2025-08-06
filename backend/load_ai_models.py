@@ -1,101 +1,63 @@
+# backend/load_ai_models.py
+
+import os
 import joblib
+from datetime import datetime
 
-# Upcoding fraud
-model = "models/rf_upcoding_model.pkl"
-label_encode = "models/label_upcoding.pkl"
+MODEL_DIR = "models"
 
-rf_upcoding = joblib.load(model)
-le_upcoding  = joblib.load(label_encode)
+# List of models and label encoders to load with versioning
+MODEL_CONFIG = {
+    "upcoding": ("rf_upcoding_model.pkl", "label_upcoding.pkl"),
+    "lab_testing": ("rf_lab_testing_model.pkl", "label_lab_testing.pkl"),
+    "dme": ("rf_dme_model.pkl", "label_dme.pkl"),
+    "hospice_home": ("rf_hospice_home_model.pkl", "label_hospice_home.pkl"),
+    "false_claims": ("rf_false_claims_model.pkl", "label_false_claims.pkl"),
+    "grant_research": ("rf_grant_research_model.pkl", "label_grant_research.pkl"),
+    "kickbacks": ("rf_kickbacks_model.pkl", "label_kickbacks.pkl"),
+    "money_laundering": ("rf_money_laundering_model.pkl", "label_money_laundering.pkl"),
+    "rpm_telemedicine": ("rf_rpm_telemedicine_model.pkl", "label_rpm_telemedicine.pkl"),
+    "software_claims": ("rf_software_claims_model.pkl", "label_software_claims.pkl"),
+    "prescription": ("rf_prescription_model.pkl", "label_prescription.pkl"),
+    "identity": ("rf_identity_model.pkl", "label_identity.pkl"),
+    "covid": ("rf_covid_model.pkl", "label_covid.pkl"),
+    "other": ("rf_other_model.pkl", "label_other.pkl"),
+}
 
-# lab_testing_fraud
-model = "models/rf_lab_testing_model.pkl"
-label_encode = "models/label_lab_testing.pkl"
+def load_model_with_metadata(model_path):
+    """Load model or metadata-wrapped model."""
+    try:
+        obj = joblib.load(model_path)
+        if isinstance(obj, dict) and "model" in obj:
+            return obj["model"], {
+                "version": obj.get("version", "1.0.0"),
+                "author": obj.get("author", "unknown"),
+                "saved_at": obj.get("saved_at", "unknown")
+            }
+        else:
+            return obj, {
+                "version": "raw",
+                "author": "n/a",
+                "saved_at": "unknown"
+            }
+    except Exception as e:
+        print(f"❌ Failed to load {model_path}: {e}")
+        return None, {}
 
-rf_lab_testing = joblib.load(model)
-le_lab_testing  = joblib.load(label_encode)
+# Load all models and label encoders
+MODELS = {}
 
-# dme_fraud
-model = "models/rf_dme_model.pkl"
-label_encode = "models/label_dme.pkl"
+for key, (model_file, label_file) in MODEL_CONFIG.items():
+    model_path = os.path.join(MODEL_DIR, model_file)
+    label_path = os.path.join(MODEL_DIR, label_file)
 
-rf_dme = joblib.load(model)
-le_dme  = joblib.load(label_encode)
+    model, metadata = load_model_with_metadata(model_path)
+    label_encoder = joblib.load(label_path) if os.path.exists(label_path) else None
 
-# hospice_home fraud
-model = "models/rf_hospice_home_model.pkl"
-label_encode = "models/label_hospice_home.pkl"
+    MODELS[key] = {
+        "model": model,
+        "label_encoder": label_encoder,
+        "metadata": metadata
+    }
 
-rf_hospice_home = joblib.load(model)
-le_hospice_home  = joblib.load(label_encode)
-
-# false_claims_act_check
-model = "models/rf_false_claims_model.pkl"
-label_encode = "models/label_false_claims.pkl"
-
-rf_false_claims = joblib.load(model)
-le_false_claims  = joblib.load(label_encode)
-
-# grant_research_fraud_check
-model = "models/rf_grant_research_model.pkl"
-label_encode = "models/label_grant_research.pkl"
-
-rf_grant_research = joblib.load(model)
-le_grant_research  = joblib.load(label_encode)
-
-# kickback_referral_check
-model = "models/rf_kickbacks_model.pkl"
-label_encode = "models/label_kickbacks.pkl"
-
-rf_kickbacks = joblib.load(model)
-le_kickbacks  = joblib.load(label_encode)
-
-# money_laundering_check
-model = "models/rf_money_laundering_model.pkl"
-label_encode = "models/label_money_laundering.pkl"
-
-rf_money_laundering = joblib.load(model)
-le_money_laundering  = joblib.load(label_encode)
-
-# rpm_telehealth_check
-model = "models/rf_rpm_telemedicine_model.pkl"
-label_encode = "models/label_rpm_telemedicine.pkl"
-
-rf_rpm_telemedicine = joblib.load(model)
-le_rpm_telemedicine  = joblib.load(label_encode)
-
-# claims_system_fraud_check
-model = "models/rf_software_claims_model.pkl"
-label_encode = "models/label_software_claims.pkl"
-
-rf_software_claims = joblib.load(model)
-le_software_claims  = joblib.load(label_encode)
-
-# prescription_fraud_check
-model = "models/rf_prescription_model.pkl"
-label_encode = "models/label_prescription.pkl"
-
-rf_prescription = joblib.load(model)
-le_prescription  = joblib.load(label_encode)
-
-# identity_patient_fraud_check
-model = "models/rf_identity_model.pkl"
-label_encode = "models/label_identity.pkl"
-
-rf_identity = joblib.load(model)
-le_identity  = joblib.load(label_encode)
-
-# covid_19_fraud_check
-model = "models/rf_covid_model.pkl"
-label_encode = "models/label_covid.pkl"
-
-rf_covid = joblib.load(model)
-le_covid  = joblib.load(label_encode)
-
-# other_fraud_check
-model = "models/rf_other_model.pkl"
-label_encode = "models/label_other.pkl"
-
-rf_other = joblib.load(model)
-le_other  = joblib.load(label_encode)
-
-
+    print(f"✅ Loaded: {key} | Version: {metadata.get('version')} | Date: {metadata.get('saved_at')}")
