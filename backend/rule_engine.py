@@ -10,7 +10,7 @@ import time
 import joblib
 from sklearn.preprocessing import LabelEncoder
 from backend.data_set import *
-from backend.load_ai_models import *
+from backend.load_ai_models import MODELS
 
 
 # ==========================
@@ -18,6 +18,26 @@ from backend.load_ai_models import *
 # ==========================
 
 def timed(func):
+    """
+    A decorator that measures and prints the execution time of the wrapped function.
+
+    Useful for profiling and identifying performance bottlenecks during runtime.
+
+    Args:
+        func (callable): The function to wrap and time.
+
+    Returns:
+        callable: A wrapped version of the original function that prints its runtime when called.
+
+    Example:
+        @timed
+        def process_data():
+            ...
+
+        # Output:
+        # [TIMER] process_data took 0.002341 seconds
+    """
+
     def wrapper(*args, **kwargs):
         start = time.perf_counter()
         result = func(*args, **kwargs)
@@ -27,10 +47,35 @@ def timed(func):
     return wrapper
 
 def load_waste_abuse_rules(path='backend/waste_abuse_rules.yaml', encoding='utf-8'):
+    """
+    Loads waste and abuse rules from a YAML file.
+    
+    Args:
+        path (str): Path to the YAML file.
+        encoding (str): File encoding.
+    
+    Returns:
+        dict: Parsed rules.
+    """
+
     with open(path, 'r', encoding=encoding) as f:
         return yaml.safe_load(f)
 
 def load_rules(path='backend/rules.yaml', encoding='utf-8'):
+    """
+    Loads full rule definitions from a YAML file and validates presence of 'tier1' rules.
+    
+    Args:
+        path (str): File path to rules.yaml.
+        encoding (str): File encoding.
+    
+    Returns:
+        dict: Parsed rule configuration.
+    
+    Raises:
+        ValueError: If 'tier1' section is missing from the file.
+    """
+
     with open(path, 'r', encoding=encoding) as file:
         rules = yaml.safe_load(file)
     if 'tier1' not in rules:
@@ -443,6 +488,21 @@ def is_phantom_billing_invalid(service_justification):
     return service_justification == expected
 @timed
 def fraud_detection(rf, encoders, row):
+    """
+    Runs a trained ML model on a claim row to detect likely fraud.
+    
+    Args:
+        rf: Trained classifier (e.g., RandomForestClassifier).
+        encoders (dict): Dictionary of LabelEncoders per categorical feature.
+        row (dict or Series): Cleaned claim input row.
+    
+    Returns:
+        bool: True if model predicts fraud ("Invalid"), else False.
+    
+    Raises:
+        ValueError: If unseen labels are found and 'Unknown' is not in encoder classes.
+    """
+
     x_new = pd.DataFrame([row])
 
     # Example: Referral flag
@@ -475,6 +535,27 @@ def fraud_detection(rf, encoders, row):
 # ==========================
 def evaluate_rules(current_row, history_df, rules, provider_role="doctor", evidence_logs=None,
                      homebound_registry=None):
+    """
+    Main rule evaluation engine for tiered fraud rules.
+    
+    Applies both tier 1 (model + static rules) and tier 2 (pattern and frequency-based) rules
+    to a single claim row using the historical context.
+    
+    Args:
+        current_row (dict): Current claim row.
+        history_df (pd.DataFrame): Historical claims for context.
+        rules (dict): Dictionary of tiered rules.
+        provider_role (str): Role of the provider.
+        evidence_logs (DataFrame, optional): Supporting documents or logs.
+        homebound_registry (DataFrame, optional): Registry for contextual checks.
+    
+    Returns:
+        tuple:
+            - total_score (float)
+            - alerts (list of str)
+            - metadata (dict): Includes component scores and fraud types.
+    """
+
     
     alerts = []
     total_score = 0
@@ -568,8 +649,8 @@ def evaluate_rules(current_row, history_df, rules, provider_role="doctor", evide
         # ============================
         
         elif rule['type'] == 'upcoding_overbilling_check':
-            model = rf_upcoding
-            label_encode = le_upcoding
+            model = MODELS["upcoding"]["model"]
+            label_encode = MODELS["upcoding"]["label_encoder"]
             row_clean = current_row.drop(['Patient ID', 'Provider ID', 'Date', 'Time'])
             
             if fraud_detection(model, label_encode, row_clean):
@@ -578,8 +659,8 @@ def evaluate_rules(current_row, history_df, rules, provider_role="doctor", evide
                 frauds.append("Upcoding / Overbilling")
         
         elif rule['type'] == 'lab_testing_fraud_check':
-            model = rf_lab_testing
-            label_encode = le_lab_testing
+            model = MODELS["lab_testing"]["model"]
+            label_encode = MODELS["lab_testing"]["label_encoder"]
             row_clean = current_row.drop(['Patient ID', 'Provider ID', 'Date', 'Time'])
             
             if fraud_detection(model, label_encode, row_clean):
@@ -588,8 +669,8 @@ def evaluate_rules(current_row, history_df, rules, provider_role="doctor", evide
                 frauds.append("Lab Testing Fraud")
         
         elif rule['type'] == 'dme_fraud_check':
-            model = rf_dme
-            label_encode = le_dme
+            model = MODELS["dme"]["model"]
+            label_encode = MODELS["dme"]["label_encoder"]
             row_clean = current_row.drop(['Patient ID', 'Provider ID', 'Date', 'Time'])
             
             if fraud_detection(model, label_encode, row_clean):
@@ -598,8 +679,8 @@ def evaluate_rules(current_row, history_df, rules, provider_role="doctor", evide
                 frauds.append("DME Fraud")
         
         elif rule['type'] == 'hospice_home_health_check':
-            model = rf_hospice_home
-            label_encode = le_hospice_home
+            model = MODELS["hospice_home"]["model"]
+            label_encode = MODELS["hospice_home"]["label_encoder"]
             row_clean = current_row.drop(['Patient ID', 'Provider ID', 'Date', 'Time'])
             
             if fraud_detection(model, label_encode, row_clean):
@@ -608,16 +689,16 @@ def evaluate_rules(current_row, history_df, rules, provider_role="doctor", evide
                 frauds.append("Hospice/Home Health Fraud")
         
         elif rule['type'] == 'false_claims_act_check':
-            model = rf_false_claims
-            label_encode = le_false_claims
+            model = MODELS["false_claims"]["model"]
+            label_encode = MODELS["false_claims"]["label_encoder"]
             if fraud_detection(model, label_encode, row_clean):
                 alert_triggered = True
                 alert_details = f"{indicator}: False Claims Act pattern detected"
                 frauds.append("False Claims Act Violation")
         
         elif rule['type'] == 'grant_research_fraud_check':
-            model = rf_grant_research
-            label_encode = le_grant_research
+            model = MODELS["grant_research"]["model"]
+            label_encode = MODELS["grant_research"]["label_encoder"]
             row_clean = current_row.drop(['Patient ID', 'Provider ID', 'Date', 'Time'])
             
             if fraud_detection(model, label_encode, row_clean):
@@ -626,8 +707,8 @@ def evaluate_rules(current_row, history_df, rules, provider_role="doctor", evide
                 frauds.append("Grant / Research Fraud")
         
         elif rule['type'] == 'kickback_referral_check':
-            model = rf_kickbacks
-            label_encode = le_kickbacks
+            model = MODELS["kickbacks"]["model"]
+            label_encode = MODELS["kickbacks"]["label_encoder"]
             row_clean = current_row.drop(['Patient ID', 'Provider ID', 'Date', 'Time'])
             
             if fraud_detection(model, label_encode, row_clean):
@@ -636,8 +717,8 @@ def evaluate_rules(current_row, history_df, rules, provider_role="doctor", evide
                 frauds.append("Kickbacks and Referral Fraud")
         
         elif rule['type'] == 'money_laundering_check':
-            model = rf_money_laundering
-            label_encode = le_money_laundering
+            model = MODELS["money_laundering"]["model"]
+            label_encode = MODELS["money_laundering"]["label_encoder"]
             row_clean = current_row.drop(['Patient ID', 'Provider ID', 'Date', 'Time'])
             
             if fraud_detection(model, label_encode, row_clean):
@@ -646,8 +727,8 @@ def evaluate_rules(current_row, history_df, rules, provider_role="doctor", evide
                 frauds.append("Money Laundering / Wire Fraud")
         
         elif rule['type'] == 'rpm_telehealth_check':
-            model = rf_rpm_telemedicine
-            label_encode = le_rpm_telemedicine
+            model = MODELS["rpm_telemedicine"]["model"]
+            label_encode = MODELS["rpm_telemedicine"]["label_encoder"]
             row_clean = current_row.drop(['Patient ID', 'Provider ID', 'Date', 'Time'])
             
             if fraud_detection(model, label_encode, row_clean):
@@ -656,8 +737,8 @@ def evaluate_rules(current_row, history_df, rules, provider_role="doctor", evide
                 frauds.append("RPM/Telemedicine Fraud")
         
         elif rule['type'] == 'claims_system_fraud_check':
-            model = rf_software_claims
-            label_encode = le_software_claims
+            model = MODELS["software_claims"]["model"]
+            label_encode = MODELS["software_claims"]["label_encoder"]
             row_clean = current_row.drop(['Patient ID', 'Provider ID', 'Date', 'Time'])
             
             if fraud_detection(model, label_encode, row_clean):
@@ -672,8 +753,8 @@ def evaluate_rules(current_row, history_df, rules, provider_role="doctor", evide
                 frauds.append("Phantom Billing / Unperformed Services")
         
         elif rule['type'] == 'prescription_fraud_check':
-            model = rf_prescription
-            label_encode = le_prescription
+            model = MODELS["prescription"]["model"]
+            label_encode = MODELS["prescription"]["label_encoder"]
             row_clean = current_row.drop(['Patient ID', 'Provider ID', 'Date', 'Time'])
                         
             if fraud_detection(model, label_encode, row_clean):
@@ -682,8 +763,8 @@ def evaluate_rules(current_row, history_df, rules, provider_role="doctor", evide
                 frauds.append("Prescription Fraud")
                 
         elif rule['type'] == 'identity_patient_fraud_check':
-            model = rf_identity
-            label_encode = le_identity
+            model = MODELS["identity"]["model"]
+            label_encode = MODELS["identity"]["label_encoder"]
             row_clean = current_row.drop(['Patient ID', 'Provider ID', 'Date', 'Time'])
             
             if fraud_detection(model, label_encode, row_clean):
@@ -692,8 +773,8 @@ def evaluate_rules(current_row, history_df, rules, provider_role="doctor", evide
                 frauds.append("Identity/Patient Fraud")
                 
         elif rule['type'] == 'covid_19_fraud_check':
-            model = rf_covid
-            label_encode = le_covid
+            model = MODELS["covid"]["model"]
+            label_encode = MODELS["covid"]["label_encoder"]
             row_clean = current_row.drop(['Patient ID', 'Provider ID', 'Date', 'Time'])
             
             if fraud_detection(model, label_encode, row_clean):
@@ -702,8 +783,8 @@ def evaluate_rules(current_row, history_df, rules, provider_role="doctor", evide
                 frauds.append("COVID-19 Fraud")
                 
         elif rule['type'] == 'other_fraud_check':
-            model = rf_other
-            label_encode = le_other
+            model = MODELS["other"]["model"]
+            label_encode = MODELS["other"]["label_encoder"]
             row_clean = current_row.drop(['Patient ID', 'Provider ID', 'Date', 'Time'])
             
             if fraud_detection(model, label_encode, row_clean):
@@ -830,132 +911,29 @@ def evaluate_rules(current_row, history_df, rules, provider_role="doctor", evide
             "t1_alerts": t1_alerts,
         }
 
-@timed
-def evaluate_waste_abuse1(current_row, history_df, rules):
-    waste_score = 0
-    abuse_score = 0
-    waste_alerts = []
-    abuse_alerts = []
-
-    try:
-        pd.to_datetime(current_row["Date"])
-    except:
-        return waste_score, abuse_score, waste_alerts, abuse_alerts 
-
-    # WASTE RULES
-    for rule in rules.get("waste", []):
-        condition = rule["condition"]
-        score = rule.get("score", 0)
-        indicator = rule["indicator"]
-        params = rule.get("params", {})
-
-        if condition == "duplicate_test":
-            recent = history_df[
-                (history_df["Provider ID"] == current_row["Provider ID"]) &
-                (history_df["Patient ID"] == current_row["Patient ID"]) &
-                (history_df["CPT_HCPCS"].isin(params["service_list"])) &
-                (pd.to_datetime(history_df["Date"]) >= pd.to_datetime(current_row["Date"]) - pd.Timedelta(days=params["window_days"]))
-            ]
-            if not recent.empty:
-                explanation = f"Prior services detected: {len(recent)} similar tests within {params['window_days']} days"
-                waste_alerts.append(f"{indicator}: {explanation}")
-                waste_score += score
-
-        elif condition == "exceeds_pt_sessions":
-            claim_date = pd.to_datetime(current_row["Date"])
-            window_start = claim_date - timedelta(days=30)
-        
-            pt = history_df[
-                (history_df["Provider ID"] == current_row["Provider ID"]) &
-                (history_df["Patient ID"] == current_row["Patient ID"]) &
-                (history_df["CPT_HCPCS"] == "Physical Therapy") &
-                (pd.to_datetime(history_df["Date"]) >= window_start) &
-                (pd.to_datetime(history_df["Date"]) <= claim_date)
-            ]
-        
-            if pt.shape[0] > params["threshold"]:
-                explanation = f"Exceeded PT sessions (30d): {pt.shape[0]} > {params['threshold']}"
-                waste_alerts.append(f"{indicator}: {explanation}")
-                waste_score += score
-
-
-        elif condition in ["redundant_screening", "excessive_lab_panels", "frequent_xray", "repeated_vitals", "unnecessary_followups"]:
-            service = current_row.get("CPT_HCPCS")
-            
-            recent = history_df[
-                (history_df["Provider ID"] == current_row["Provider ID"]) &
-                (history_df["Patient ID"] == current_row["Patient ID"]) &
-                (history_df["CPT_HCPCS"].isin(params["service_list"])) &
-                (history_df["CPT_HCPCS"] == service) &
-                (pd.to_datetime(history_df["Date"]) >= pd.to_datetime(current_row["Date"]) - pd.Timedelta(days=params["window_days"]))
-            ]
-            if not recent.empty:
-                types = recent["CPT_HCPCS"].value_counts().to_dict()
-                breakdown = ', '.join([f"{k}: {v}" for k, v in types.items()])
-                explanation = f"{len(recent)} services detected in {params['window_days']}d: {breakdown}"
-                waste_alerts.append(f"{indicator}: {explanation}")
-                waste_score += score
-        # 3
-    # ABUSE RULES
-    for rule in rules.get("abuse", []):
-        condition = rule["condition"]
-        score = rule.get("score", 0)
-        indicator = rule["indicator"]
-        params = rule.get("params", {})
-
-        if condition == "upcoding_modifier":
-            if "modifiers" in current_row:
-                used = set(current_row["modifiers"])
-                flagged = [mod for mod in params["modifiers"] if mod in used]
-                if flagged:
-                    explanation = f"Upcoding modifiers used: {', '.join(flagged)}"
-                    abuse_alerts.append(f"{indicator}: {explanation}")
-                    abuse_score += score
-
-        elif condition == "high_cost_low_need":
-            dx = current_row.get("Diagnosis")
-            service = current_row.get("CPT_HCPCS", None)
-            
-            if service:
-                try:
-                    high_cost_low_need = service_severity[service]/diagnosis_severity[dx] + 1e-6
-                except:
-                    high_cost_low_need = 1
-                
-                if high_cost_low_need > 3:
-                    explanation = f"procedure_complexity to diagnosis_severity is {high_cost_low_need}"
-                    abuse_alerts.append(f"{indicator}: {explanation}")
-                    abuse_score += score
-
-        elif condition == "modifier_volume_abuse":
-            if "modifiers" in history_df.columns:
-                provider_mod_count = history_df[
-                    (history_df["Provider ID"] == current_row["Provider ID"]) &
-                    (history_df["Date"] == current_row["Date"])
-                ]["modifiers"].dropna().apply(lambda mods: len(mods) if isinstance(mods, list) else 0).sum()
-
-                if provider_mod_count > params["modifier_threshold"]:
-                    explanation = f"High modifier volume: {provider_mod_count} > {params['modifier_threshold']}"
-                    abuse_alerts.append(f"{indicator}: {explanation}")
-                    abuse_score += score
-
-        elif condition == "excessive_referrals":
-            referrals = history_df[
-                (history_df["Provider ID"] == current_row["Provider ID"]) &
-                (pd.to_datetime(history_df["Date"]) >= pd.to_datetime(current_row["Date"]) - pd.Timedelta(days=params["window_days"]))
-            ]
-            if referrals.shape[0] > params["referral_threshold"]:
-                explanation = f"{referrals.shape[0]} referrals in last {params['window_days']} days"
-                abuse_alerts.append(f"{indicator}: {explanation}")
-                abuse_score += score
-        # 4
-    return waste_score, abuse_score, waste_alerts, abuse_alerts
 
 @timed
 def evaluate_waste_abuse(current_row, history_df, rules):
     """
-    Optimized version: Vectorized, caches slices, minimal repeated filtering.
+    Optimized version of waste/abuse rule evaluation.
+    
+    Improves performance by pre-filtering patient and provider data.
+    Returns rule hits and scores for reporting.
+    
+    Args:
+        current_row (dict): The current claim under evaluation.
+        history_df (pd.DataFrame): Historical claims dataset.
+        rules (dict): Rule definitions (YAML-derived).
+    
+    Returns:
+        tuple:
+            - waste_score (float)
+            - abuse_score (float)
+            - waste_alerts (list of str)
+            - abuse_alerts (list of str)
+            - timings (dict): Timing per rule condition.
     """
+
     waste_score = 0
     abuse_score = 0
     waste_alerts = []
