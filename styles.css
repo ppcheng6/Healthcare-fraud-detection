@@ -1,7 +1,95 @@
-/* Style st.toggle (stCheckbox) label text */
+/* General Body Styling */
+body {
+    font-family: 'Arial', sans-serif;
+    margin: 0;
+    padding: 0;
+    background-color: #f8f9fa;
+    color: #333;
+}
+
+/* Header Styling */
+header {
+    background-color: #004080;
+    color: white;
+    padding: 20px;
+    text-align: center;
+    font-size: 2rem;
+}
+
+/* Container */
+.container {
+    max-width: 1200px;
+    margin: auto;
+    padding: 20px;
+}
+
+/* Checkbox Label Styling */
 div[data-testid="stCheckbox"] div[data-testid="stWidgetLabel"] p {
     font-family: Arial, sans-serif;
-    font-size: 32px;
-    color: Blue;
+    font-size: 1.5rem;
+    color: blue;
+    margin: 0;
 }
-    
+
+/* Buttons */
+button, .stButton > button {
+    font-family: Arial, sans-serif;
+    font-size: 1rem;
+    padding: 10px 20px;
+    border: none;
+    background-color: #007BFF;
+    color: white;
+    border-radius: 5px;
+    cursor: pointer;
+}
+
+button:hover, .stButton > button:hover {
+    background-color: #0056b3;
+}
+
+/* Responsive Typography */
+h1, h2, h3, h4, h5, h6 {
+    font-family: 'Arial', sans-serif;
+    margin: 0.5em 0;
+}
+
+p {
+    font-size: 1rem;
+    line-height: 1.6;
+}
+
+/* Responsive Layout */
+@media (max-width: 768px) {
+    header {
+        font-size: 1.5rem;
+        padding: 15px;
+    }
+
+    .container {
+        padding: 10px;
+    }
+
+    div[data-testid="stCheckbox"] div[data-testid="stWidgetLabel"] p {
+        font-size: 1.2rem;
+    }
+
+    button, .stButton > button {
+        font-size: 0.9rem;
+        padding: 8px 16px;
+    }
+}
+
+@media (max-width: 480px) {
+    header {
+        font-size: 1.2rem;
+    }
+
+    div[data-testid="stCheckbox"] div[data-testid="stWidgetLabel"] p {
+        font-size: 1rem;
+    }
+
+    button, .stButton > button {
+        font-size: 0.8rem;
+        padding: 6px 12px;
+    }
+}

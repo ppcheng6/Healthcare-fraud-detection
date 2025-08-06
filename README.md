@@ -34,6 +34,11 @@ git clone https://github.com/PongPingCheng/PoC.git
 cd PoC
 ```
 
+Create and activate a Python virtual environment (recommended):
+```bash
+python -m venv venv
+source venv/bin/activate  # On Windows: venv\Scripts\activate
+
 Install Python dependencies:
 ```bash
 pip install -r requirements.txt
@@ -152,12 +157,77 @@ pip install -r requirements.txt
 ```
 ### 3. Running the App
 
-Start the web interface:
+Start the application locally:
 ```bash
 streamlit run app.py
 ```
 
 Then open [http://localhost:8501](http://localhost:8501) in your browser.
+
+
+## 🏗️ System Architecture
+
+Below is a high-level architecture diagram of **Fraud Shield**, illustrating how major components interact:
+
+```
+                +---------------------+
+                |   Web Frontend UI   |
+                |  (Streamlit Dashboards)
+                +----------+----------+
+                           |
+                           v
+                +---------------------+
+                |   app.py (Router)   |
+                +----------+----------+
+                           |
+      +--------------------+----------------------+
+      |                                           |
+      v                                           v
++-------------+                         +------------------+
+| Dashboard   |                         |   Authentication |
+| Pages (CP,  |                         |    (auth.py)     |
+| Mid, Expert)|                         +------------------+
++-------------+
+      |
+      v
++------------------------+
+|   dashboard_utils.py   |
++-----------+------------+
+            |
+            v
++------------------------+       +-----------------------+
+|   backend/controllers  | <-->  |     components/       |
+|  (expert, mid, cp)     |       |   result_display.py   |
++-----------+------------+       +-----------------------+
+            |
+            v
++------------------------+
+|    evaluate.py         |
+|    (Rule + AI scoring) |
++-----------+------------+
+            |
+   +--------+--------+
+   |                 |
+   v                 v
++-----------+   +-----------+
+| ai_model  |   | rule_engine|
++-----------+   +-----------+
+     |                 |
+     v                 v
++-----------+   +----------------+
+| models/   |   | rules.yaml     |
++-----------+   | waste_abuse... |
+                +----------------+
+              |
+              v
+      +----------------+
+      | SQLite Storage |
+      |  (audit logs,  |
+      |  scores, data) |
+      +----------------+
+```
+
+---
 
 
 ## 💡 Notes
