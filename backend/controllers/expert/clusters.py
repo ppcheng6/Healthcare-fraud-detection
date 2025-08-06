@@ -4,7 +4,6 @@ import pydeck as pdk
 import streamlit.components.v1 as components
 from app_pages.dashboard_utils import create_network_graph
 
-
 # Static POS → Geo coordinates (expandable)
 POS_TO_COORDS = {
     "11": {"Latitude": 40.7128, "Longitude": -74.0060},  # NYC
@@ -20,6 +19,7 @@ def render(dataset: pd.DataFrame):
     - Generates heatmap using static POS-to-location mapping
     """
     st.header("🔗 Clusters & Emerging Patterns")
+    
 
     df = dataset.copy()
 
