@@ -93,7 +93,6 @@ pip install -r requirements.txt
 │   │   │   ├── review_dataset.py  # Filters datasets by provider and fraud score
 │   │   │   │                      # Displays detailed claim view
 │   │   │   │                      # Enables decision-taking: Confirm Fraud / Mark Valid / Flag for Policy Review 
-│   │   │   │
 │   │   │   ├── t2_analysis.py     # A metric count of such cases
 │   ├── ai_model.py             # ML/AI model inference
 │   ├── auth.py                 # 🔐 Handles user authentication using SHA-256 password hashing
