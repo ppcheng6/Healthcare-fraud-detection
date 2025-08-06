@@ -1,7 +1,7 @@
 import streamlit as st
 import pandas as pd
 
-def render(dataset: pd.DataFrame):
+def render(dataset1: pd.DataFrame):
     """
     Render the 'High-Impact Cases' dashboard section.
     
@@ -38,6 +38,9 @@ def render(dataset: pd.DataFrame):
     # -------------------------------
     # High-Risk Filtering
     # -------------------------------
+    # -- Defensive: Drop legacy QA columns if present
+    dataset = dataset1.drop(columns=["Is_Correct", "CP", "Error Category"], errors="ignore")
+    
     high_risk_df = dataset[dataset["fraud_score"] >= fraud_score_threshold]
 
     if flagged_only:
