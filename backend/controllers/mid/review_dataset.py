@@ -3,7 +3,7 @@ import pandas as pd
 from components.result_display import show_detailed_result
 from backend.storage_sqlite import store_Audit
 
-def render(mid_df: pd.DataFrame, history_df: pd.DataFrame, username: str):
+def render(mid_df: pd.DataFrame, dataset: pd.DataFrame, history_df: pd.DataFrame, username: str):
     """
     Renders the Mid-Level 'Review Dataset' panel.
 
@@ -69,16 +69,19 @@ def render(mid_df: pd.DataFrame, history_df: pd.DataFrame, username: str):
             action
         )
         st.success(f"Saved: {action}")
-        mid_df.loc[selected_index, "Status"] = "Completed"
+        
         st.rerun()
 
     if col1.button("✅ Confirm Fraud"):
+        dataset.loc[selected_index, "Status"] = "Completed"
         _store_and_refresh("Confirm Fraud", "fraud")
 
     if col2.button("❌ Mark as Valid"):
+        dataset.loc[selected_index, "Status"] = "Completed"
         _store_and_refresh("Mark as Valid", "valid")
 
     if col3.button("⚖️ Flag for Policy Review"):
+        dataset.loc[selected_index, "Status"] = "Completed"
         _store_and_refresh("Flag for Policy Review", "policy_flag")
 
     st.info("🔒 All decisions are logged securely.")
