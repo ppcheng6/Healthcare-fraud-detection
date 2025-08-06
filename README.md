@@ -67,6 +67,34 @@ pip install -r requirements.txt
 │   │                           # CSV exports, and clustering logic.
 │   │
 ├── backend/
+│   ├── controllers/
+│   │   ├── expert/
+│   │   │   ├── ai_monitoring.py   # Detects extreme AI fraud scores
+│   │   │   ├── audit_logs.py      # Displays a table of audit logs
+│   │   │   ├── clusters.py        # Shows unique POS clusters
+│   │   │   │                      # Renders referral network graph
+│   │   │   │                      # Generates heatmap using static POS-to-location mapping
+│   │   │   ├── high_impact.py     # filters and displays cases that exceed a specified 
+│   │   │   │                      # fraud score threshold 
+│   │   │   ├── qa_cp_oversight.py # Error categorization from CP review actions
+│   │   │   │                      # Heatmap of error distribution across fraud types
+│   │   │   │                      # Ranked table of fraud categories by CP error rate 
+│   │   │   ├── review_dataset.py  # Allows selection by provider and record-level audit actions 
+│   │   │   ├── system_overview.py # FWA detected (based on T1/T2 flags)
+│   │   │   │                      # recovered from fraud-confirmed claims
+│   │   │   │                      # Trend line of average fraud scores over time
+│   │   │   ├── tier_analysis.py   # Render the T1 or T2 Tier Analysis section of the expert 
+│   │   │   │                      # dashboard 
+│   │   ├── mid/
+│   │   │   ├── my_queue.py        # Filters the dataset to show only entries assigned to the 
+│   │   │   │                      # logged-in user and displays their pending and completed review status.
+│   │   │   ├── qa_cp_oversight.py # A heatmap of CP error distribution by fraud category
+│   │   │   │                      # Ranked error rates for CPs based on their fraud labeling
+│   │   │   ├── review_dataset.py  # Filters datasets by provider and fraud score
+│   │   │   │                      # Displays detailed claim view
+│   │   │   │                      # Enables decision-taking: Confirm Fraud / Mark Valid / Flag for Policy Review 
+│   │   │   │
+│   │   │   ├── t2_analysis.py     # A metric count of such cases
 │   ├── ai_model.py             # ML/AI model inference
 │   ├── auth.py                 # 🔐 Handles user authentication using SHA-256 password hashing
 │   ├── data_set.py             # Lookup tables (IDs, locations, services, etc.)
