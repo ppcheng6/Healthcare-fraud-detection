@@ -5,7 +5,7 @@ from app_pages.dashboard_utils import detect_fraud_escalations, download_csv
 from components.result_display import show_detailed_result
 from backend.storage_sqlite import store_Audit
 
-def render(dataset: pd.DataFrame, history_df: pd.DataFrame, username: str):
+def render(dataset1: pd.DataFrame, history_df: pd.DataFrame, username: str):
     """
     Renders the AI Monitoring & Edge Cases expert panel.
     - Detects extreme AI fraud scores (edges/anomalies)
@@ -15,7 +15,7 @@ def render(dataset: pd.DataFrame, history_df: pd.DataFrame, username: str):
     st.header("🤖 AI Monitoring & Edge Cases")
 
     # -- Defensive: Drop legacy QA columns if present
-    dataset = dataset.drop(columns=["Is_Correct", "CP", "Error Category"], errors="ignore")
+    dataset = dataset1.drop(columns=["Is_Correct", "CP", "Error Category"], errors="ignore")
 
     # -- Step 1: Sliders
     edge_threshold = st.slider("Edge Threshold", 0.5, 1.0, 0.85, 0.01)
