@@ -50,7 +50,6 @@ def render(dataset: pd.DataFrame, history_df: pd.DataFrame):
     if mid_df.empty:
         st.info("✅ No datasets to review.")
         return
-
     # === Optional Cleanup for Display ===
     columns_to_drop = [
         'Fraud Category', 'pattern_scores',
@@ -75,4 +74,4 @@ def render(dataset: pd.DataFrame, history_df: pd.DataFrame):
         qa_cp_oversight.render(dataset)
 
     elif section == "Dataset Review":
-        review_dataset.render(mid_df, history_df, username)
+        review_dataset.render(mid_df, dataset, history_df, username)
