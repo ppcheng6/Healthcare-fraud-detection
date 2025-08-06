@@ -529,6 +529,8 @@ def fraud_detection(rf, encoders, row):
     X_input = x_new[rf.feature_names_in_]
     return rf.predict(X_input)[0]=='Invalid'
 
+def sort_rules_by_priority(rules):
+    return sorted(rules, key=lambda r: r.get("priority", 10))
     
 # ==========================
 # Rule evaluation engine
@@ -585,7 +587,11 @@ def evaluate_rules(current_row, history_df, rules, provider_role="doctor", evide
 
         }
 
-    for rule in rules['tier1']:
+    # Sort by priority
+    sorted_t1 = sort_rules_by_priority(rules['tier1'])
+    sorted_t2 = sort_rules_by_priority(rules['tier2'])
+
+    for rule in sorted_t1:
         alert_triggered = False
         alert_details = ""
         indicator = rule['indicator']
@@ -801,7 +807,7 @@ def evaluate_rules(current_row, history_df, rules, provider_role="doctor", evide
             
         ## ==================================
     
-    for rule in rules['tier2']:  
+    for rule in sorted_t2:  
                 
         alert_triggered = False
         alert_details = ""
