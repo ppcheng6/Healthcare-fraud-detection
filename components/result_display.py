@@ -4,7 +4,26 @@ import pandas as pd
 # ✅ One-time reusable CSS block for consistent style
 
 
-def show_detailed_result(result, dataset,  history_df,  T2 = False,  AI_display = False):
+def show_detailed_result(result, dataset, history_df, T2=False, AI_display=False):
+    """
+    Display a detailed analysis of a provider's flagged service in the Streamlit interface.
+
+    Depending on the arguments, it shows:
+    - Same-day services by the same provider.
+    - Rule-based fraud/waste/abuse alerts.
+    - AI model scores and explanations (if enabled).
+
+    Args:
+        result (dict): Dictionary containing computed alerts, scores, and flags (e.g., `t1_alerts`, `AI_kickback_scheme_fraud_score`).
+        dataset (dict): The current claim being reviewed (must contain keys like 'Provider ID', 'Patient ID', 'Date', 'Time').
+        history_df (pd.DataFrame): Claims history used to extract same-day context.
+        T2 (bool, optional): Whether this evaluation was part of Tier 2 rule evaluation. Enables extended alert display. Defaults to False.
+        AI_display (bool, optional): If True, displays AI model scores and explanation. Defaults to False.
+
+    Returns:
+        None. Renders Streamlit elements directly.
+    """
+
     
     show_details = st.toggle("📂 Show more about this provider", key="show_more_info")
     st.markdown("<hr>", unsafe_allow_html=True)    
@@ -34,7 +53,6 @@ def show_detailed_result(result, dataset,  history_df,  T2 = False,  AI_display 
 
         # ✅ Rule-based alerts
         st.markdown("<h3>🧠 Rule-Based Explanation</h3>", unsafe_allow_html=True)
-
 
         def show_alerts(alert_list, title, icon):
             if alert_list:
