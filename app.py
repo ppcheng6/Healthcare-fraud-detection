@@ -1,21 +1,37 @@
 # app.py
+
 import streamlit as st
 from app_pages import home, cp_dashboard, mid_level_dashboard, expert_dashboard
-import hashlib
 from backend.auth import require_login, show_user_info
 from backend.load_historical_data import load, load_dataset
+import traceback
 import warnings
+import os
+
 warnings.filterwarnings("ignore")
 
+# Ensure logs directory exists
+os.makedirs("logs", exist_ok=True)
 
+# Setup login
 require_login()
-if "history_df" not in st.session_state:
-    st.session_state["history_df"] = load()
-    st.session_state["dataset"] = load_dataset(st.session_state["history_df"])
 
-# Now safely reuse them
-history_df = st.session_state["history_df"]
-dataset = st.session_state["dataset"]
+try:
+    # Load history only once per session
+    if "history_df" not in st.session_state:
+        st.session_state["history_df"] = load()
+        st.session_state["dataset"] = load_dataset(st.session_state["history_df"])
+
+    history_df = st.session_state["history_df"]
+    dataset = st.session_state["dataset"]
+
+except Exception as e:
+    error_log = traceback.format_exc()
+    with open("logs/app_errors.log", "a") as f:
+        f.write(f"\n\n--- Exception during startup ---\n{error_log}")
+    st.error("⚠️ Failed to load historical data or dataset.")
+    st.exception(e)
+    st.stop()
 
 # Page config
 st.set_page_config(
@@ -25,8 +41,14 @@ st.set_page_config(
     initial_sidebar_state="expanded"
 )
 
-with open("styles.css") as f:
-    st.markdown(f"<style>{f.read()}</style>", unsafe_allow_html=True)
+# Load CSS
+try:
+    with open("styles.css") as f:
+        st.markdown(f"<style>{f.read()}</style>", unsafe_allow_html=True)
+except FileNotFoundError:
+    st.warning("⚠️ styles.css not found — default styling applied.")
+
+# Additional custom styles
 st.markdown("""
     <style>
     html, body, [class*="css"] {
@@ -57,8 +79,7 @@ st.markdown("""
     </style>
 """, unsafe_allow_html=True)
 
-
-# Sidebar Navigation only shown when logged in
+# Sidebar Navigation
 st.sidebar.title("🛡️ Fraud Shield Navigation")
 
 page = st.sidebar.radio(
@@ -73,33 +94,33 @@ page = st.sidebar.radio(
     ]
 )
 
-# Route pages
-if page == "🏠 Home":
-    home.render()
-       
-elif page == "🗂️ CP Dashboard":
-    cp_dashboard.render(dataset)
-    
-elif page == "🔍 Mid-Level Dashboard":
-    mid_level_dashboard.render(dataset, history_df)
-    
-elif page == "🧠 Higher/Admin Dashboard":
-    expert_dashboard.render(dataset, history_df)
+# Route Pages with Error Handling
+try:
+    if page == "🏠 Home":
+        home.render()
 
-elif page == "❓ FAQ":
-    st.header("❓ Frequently Asked Questions")
-    st.write("""
-        **What does the fraud score mean?**  
-        The fraud score is a risk estimate calculated from rule-based and AI-based signals.
-        
-        **How do I use the app?**  
-        Use the sidebar to navigate between the overview dashboard, claim demo, and provider views.
-    """)
+    elif page == "🗂️ CP Dashboard":
+        cp_dashboard.render(dataset)
 
-elif page == "📬 Contact":
-    st.header("📬 Contact Us")
-    st.markdown("""
-        - 📧 **Email:** 
-        - 📞 **Phone:**   
-        - 🌐 **Website:** 
-    """)
+    elif page == "🔍 Mid-Level Dashboard":
+        mid_level_dashboard.render(dataset, history_df)
+
+    elif page == "🧠 Higher/Admin Dashboard":
+        expert_dashboard.render(dataset, history_df)
+
+    elif page == "❓ FAQ":
+        st.header("❓ Frequently Asked Questions")
+
+    elif page == "📬 Contact":
+        st.header("📬 Contact Us")
+        st.markdown("""
+            - 📧 **Email:** 
+            - 📞 **Phone:** 
+            - 🌐 **Website:**  
+        """)
+
+except Exception as e:
+    st.error(f"An error occurred while rendering **{page}**.")
+    st.exception(e)
+    with open("logs/app_errors.log", "a") as f:
+        f.write(f"\n\n--- Exception during page render ({page}) ---\n{traceback.format_exc()}")
