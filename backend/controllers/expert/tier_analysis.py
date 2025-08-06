@@ -1,7 +1,7 @@
 import streamlit as st
 import pandas as pd
 
-def render(dataset: pd.DataFrame, section: str):
+def render(dataset1: pd.DataFrame, section: str):
     """
     Render the T1 or T2 Tier Analysis section of the expert dashboard.
 
@@ -25,7 +25,9 @@ def render(dataset: pd.DataFrame, section: str):
         label = "T2 Cases"
 
     # Defensive copy & drop unneeded columns
-    df = dataset.copy()
+    # -- Defensive: Drop legacy QA columns if present
+    df = dataset1.drop(columns=["Is_Correct", "CP", "Error Category"], errors="ignore")
+   
     df.drop(columns=["Fraud Category", "pattern_scores"], inplace=True, errors="ignore")
 
     # Filter by flagged cases
