@@ -1,0 +1,60 @@
+
+$schema: "http://json-schema.org/draft-07/schema#"
+type: object
+properties:
+  tier1:
+    type: array
+    items:
+      $ref: "#/definitions/checkEntry"
+  tier2:
+    type: array
+    items:
+      $ref: "#/definitions/checkEntry"
+required:
+  - tier1
+  - tier2
+
+definitions:
+  checkEntry:
+    type: object
+    properties:
+      name:
+        type: string
+      description:
+        type: string
+      type:
+        type: string
+      field:
+        type: string
+        description: Field checked for match (optional in Tier 2)
+      dataset:
+        type: string
+        description: Dataset to check against (optional in Tier 2)
+      category:
+        type: string
+        pattern: '^[0-9]+\..+'
+      priority:
+        type: integer
+        minimum: 1
+      indicator:
+        type: string
+      threshold_minutes:
+        type: number
+      threshold_days:
+        type: number
+      threshold:
+        type: number
+      time_window_minutes:
+        type: number
+      time_window_days:
+        type: number
+      params:
+        type: object
+        additionalProperties: true
+    required:
+      - name
+      - description
+      - type
+      - category
+      - priority
+      - indicator
