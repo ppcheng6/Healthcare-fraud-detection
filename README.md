@@ -257,10 +257,24 @@ Below is a high-level architecture diagram of **Fraud Shield**, illustrating how
     - `violations_log`: automated model/rule triggers
 
 - **AI Fraud Detection Models**
-  - Trained on synthetic dataset to recognize:
+  - AI anomoly detection models:
     - Kickback schemes
     - Overuse of services
     - Upcoding
     - Lab/test inflation
     - Unbundling and more
-
+  - AI fraud detection models:
+    - covid model
+    - dme model
+    - false claims model
+    - grant research model
+    - hospice home model
+    - identity model
+    - kickbacks model
+    - lab testing model
+    - money laundering model
+    - other model
+    - prescrition model
+    - rpm telemdicine model
+    - software claims model
+    - upcoding model
