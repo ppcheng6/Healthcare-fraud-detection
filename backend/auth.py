@@ -1,30 +1,42 @@
 # auth.py
 import streamlit as st
-import hashlib
+import sqlite3
+import bcrypt
+from backend.storage_sqlite import DB_PATH
 
-
-# -------------------------------------------------
-#  credentials
-# -------------------------------------------------
-USER_CREDENTIALS = {
-    "admin": hashlib.sha256("pass".encode()).hexdigest(),
-    "auditor": hashlib.sha256("audit123".encode()).hexdigest(),
-}
-
-
-# -------------------------------------------------
-# Secure password check
-# -------------------------------------------------
+# 🔐 Fetch and validate password securely
 def check_password(username: str, password: str) -> bool:
-    pw_hash = hashlib.sha256(password.encode()).hexdigest()
-    return USER_CREDENTIALS.get(username) == pw_hash
+    """
+    Verifies a user's password against the stored hashed password in the SQLite database.
+    
+    Args:
+        username (str): The username to validate.
+        password (str): The plaintext password entered by the user.
+    
+    Returns:
+        bool: True if the password matches the stored hash, False otherwise.
+    """
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    cursor.execute("SELECT password_hash FROM users WHERE username = ?", (username,))
+    row = cursor.fetchone()
+    conn.close()
 
+    if row:
+        stored_hash = row[0]
+        return bcrypt.checkpw(password.encode(), stored_hash)
+    return False
 
-# -------------------------------------------------
-#  Reusable login block
-# -------------------------------------------------
+# 🔒 Enforce login using Streamlit session state
 def require_login():
-    """Call this at the top of page that needs auth"""
+    """
+    Enforces user authentication using Streamlit session state.
+    
+    - Displays a login form if the user is not authenticated.
+    - Validates credentials via `check_password()`.
+    - Sets session state variables (`authenticated`, `username`) upon successful login.
+    - Prevents access to the main app until login is complete.
+    """
     if "authenticated" not in st.session_state:
         st.session_state.authenticated = False
     if "username" not in st.session_state:
@@ -42,24 +54,11 @@ def require_login():
                 st.rerun()
             else:
                 st.error("❌ Invalid credentials.")
-        st.stop()  # 🚫 Block the rest of the page
+        st.stop()
 
-
-# -------------------------------------------------
-# Logout function
-# -------------------------------------------------
-def logout():
-    st.session_state.authenticated = False
-    st.session_state.username = ""
-    st.success("🔒 You have been logged out.")
-    st.rerun()
-
-
-# -------------------------------------------------
-# ✅ Optional: Display who is logged in
-# -------------------------------------------------
+# 👤 Show logged-in user info
 def show_user_info():
-    if st.session_state.get("authenticated"):
-        st.sidebar.markdown(f"👤 Logged in as: **{st.session_state.username}**")
-        if st.sidebar.button("🔓 Logout"):
-            logout()
+    """
+    Displays the currently authenticated user's username in the sidebar of the Streamlit app.
+    """
+    st.sidebar.markdown(f"👤 Logged in as: **{st.session_state.get('username', '')}**")
