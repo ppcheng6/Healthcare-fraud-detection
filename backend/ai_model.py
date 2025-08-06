@@ -20,6 +20,27 @@ import time
 # ===================================
 
 class IsolationForestBatchTrainer:
+    """
+    A batch-based trainer for Isolation Forest models used in anomaly detection over streaming or incremental datasets.
+    
+    This class supports conditional training and scoring of Isolation Forest models based on the number of
+    new rows added to the dataset. It is designed to avoid retraining too frequently, improving performance
+    when used in production or real-time environments.
+    
+    Attributes:
+        contamination (float): The proportion of outliers in the data used to fit the model (default 0.1).
+        min_rows (int): Minimum number of rows required before training can begin (default 10).
+        batch_size (int): Number of new rows required to trigger retraining (default 100).
+        last_trained_at (int): Tracks the number of rows seen at the last training time.
+        scaler (MinMaxScaler): Scaler used to normalize feature values before training/scoring.
+        model (IsolationForest): The underlying anomaly detection model.
+        is_trained (bool): Flag indicating whether the model has been trained at least once.
+    
+    Methods:
+        maybe_train(features_df):
+            Trains or updates the model if new data exceeds the batch threshold.
+            Returns a normalized anomaly score for the latest observation.
+    """
     def __init__(self, contamination=0.1, min_rows=10, batch_size=100):
         self.contamination = contamination
         self.min_rows = min_rows
@@ -30,6 +51,17 @@ class IsolationForestBatchTrainer:
         self.is_trained = False
 
     def maybe_train(self, features_df):
+        """
+    Trains the Isolation Forest model if enough new data has arrived (based on `batch_size`),
+    or scores using the existing model if it's already trained.
+    
+    Args:
+        features_df (pd.DataFrame): DataFrame of input features for anomaly detection.
+    
+    Returns:
+        float: A normalized anomaly score for the most recent row in the input features.
+               If the number of rows is insufficient, returns 0.0.
+    """
         n_rows = len(features_df)
         if n_rows < self.min_rows:
             return 0.0  # Not enough rows to train
@@ -90,7 +122,16 @@ def timed(func):
 # ===================================
 @timed
 def kickback_scheme(df):
-    """ Vectorized kickback scheme score """
+    """
+    Detects potential kickback schemes based on vendor concentration and patient-provider patterns.
+    
+    Args:
+        df (pd.DataFrame): Input claims data including columns ['Provider ID', 'Vendor', 'Patient ID', 'kickback'].
+    
+    Returns:
+        tuple: (score (float), updated DataFrame)
+    """
+
     scaler = MinMaxScaler()
     
     if 'Vendor' in df.columns:
@@ -120,6 +161,16 @@ def kickback_scheme(df):
 # ===================================
 @timed
 def multiple_unnecessary_services(df):
+    """
+    Scores a patient-provider encounter for redundant or excessive service usage.
+    
+    Args:
+        df (pd.DataFrame): Input data with columns ['Patient ID', 'Provider ID', 'Date', 'CPT_HCPCS', 'Diagnosis'].
+    
+    Returns:
+        tuple: (score (float), updated DataFrame)
+    """
+
     last_row = df.iloc[-1]
     key = (last_row['Patient ID'], last_row['Provider ID'], last_row['Date'])
     group = df[
@@ -144,6 +195,17 @@ def multiple_unnecessary_services(df):
 # ===================================
 @timed
 def unnecessary_lab_tests_completed(df):
+    """
+    Analyzes if a lab test was unnecessary based on frequency and provider behavior.
+    
+    Args:
+        df (pd.DataFrame): Claims data including test timestamps and provider IDs.
+    
+    Returns:
+        tuple: (score (float), updated DataFrame)
+    """
+    
+    
     df['Date'] = pd.to_datetime(df['Date'])
     last_row = df.iloc[-1]
     pid, cpt, svc_date = last_row['Patient ID'], last_row['CPT_HCPCS'], last_row['Date']
@@ -165,6 +227,16 @@ def unnecessary_lab_tests_completed(df):
 # ===================================
 @timed
 def up_coding_service(df):
+    """
+    Detects upcoding by comparing diagnosis severity vs. procedure complexity and scope of practice.
+    
+    Args:
+        df (pd.DataFrame): Claim row with ['Provider ID', 'CPT_HCPCS', 'Diagnosis', 'patient_age'].
+    
+    Returns:
+        tuple: (score (float), updated DataFrame)
+    """
+
     last_row = df.iloc[-1]
     provider_id = last_row['Provider ID']
     cpt = last_row['CPT_HCPCS']
@@ -187,6 +259,16 @@ def up_coding_service(df):
 # ===================================
 @timed
 def waste_detection(df):
+    """
+    Flags waste based on early repeat services, screening frequency, and overuse.
+    
+    Args:
+        df (pd.DataFrame): Claims data including Date, CPT_HCPCS, and clinical guidelines.
+    
+    Returns:
+        tuple: (score (float), updated DataFrame)
+    """
+
     df['Date'] = pd.to_datetime(df['Date'])
     last_row = df.iloc[-1]
     pid, cpt, icd, svc_date = last_row['Patient ID'], last_row['CPT_HCPCS'], last_row['Diagnosis'], last_row['Date']
@@ -216,6 +298,16 @@ def waste_detection(df):
 # ===================================
 @timed
 def abuse_detection(df):
+    """
+    Scores potential abusive billing based on high-cost CPTs, rapid reuse, and provider volume.
+    
+    Args:
+        df (pd.DataFrame): Claims data including visit counts, CPT codes, and provider history.
+    
+    Returns:
+        tuple: (score (float), updated DataFrame)
+    """
+
     df['Date'] = pd.to_datetime(df['Date'])
     last_row = df.iloc[-1]
     pid, provider_id, cpt, svc_date = last_row['Patient ID'], last_row['Provider ID'], last_row['CPT_HCPCS'], last_row['Date']
@@ -237,6 +329,16 @@ def abuse_detection(df):
 # ===================================
 @timed
 def run_all(df):
+    """
+    Sequentially runs all detection algorithms on the given DataFrame.
+    
+    Args:
+        df (pd.DataFrame): Input data.
+    
+    Returns:
+        tuple: (dict of scores, updated DataFrame)
+    """
+
     results = {}
     for name, func in [
         ("kickback", kickback_scheme),
@@ -251,6 +353,16 @@ def run_all(df):
     return results, df
 
 def run_all_parallel(df):
+    """
+    Parallel version of `run_all`. Ensures thread-safe updates by deep-copying data.
+    
+    Args:
+        df (pd.DataFrame): Input data.
+    
+    Returns:
+        tuple: (dict of scores, updated DataFrame)
+    """
+
     df = df.copy()
     tasks = [
         ("kickback", kickback_scheme),
@@ -276,6 +388,16 @@ def run_all_parallel(df):
     return scores, updated_df
 
 def batch_run_fast(df):
+    """
+    Prepares data and runs all fraud detection models in parallel.
+    
+    Args:
+        df (pd.DataFrame): Claims DataFrame.
+    
+    Returns:
+        tuple: (dict of scores, updated DataFrame)
+    """
+
     df['Date'] = pd.to_datetime(df['Date'], errors='coerce')
     scores, updated_df = run_all_parallel(df)
     return scores, updated_df
