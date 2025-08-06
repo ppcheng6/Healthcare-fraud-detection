@@ -3,7 +3,7 @@ import pandas as pd
 from components.result_display import show_detailed_result
 from backend.storage_sqlite import store_Audit
 
-def render(dataset: pd.DataFrame, history_df: pd.DataFrame, username: str):
+def render(dataset1: pd.DataFrame, history_df: pd.DataFrame, username: str):
     """
     Renders the dataset review interface for expert-level users.
 
@@ -23,18 +23,17 @@ def render(dataset: pd.DataFrame, history_df: pd.DataFrame, username: str):
     """
     st.header("🗂️ Review Dataset")
 
-    # Filter incomplete cases only
-    dataset = dataset.copy()
-    dataset = dataset[dataset.get("Status") != "Completed"]
 
-    if "Provider ID" not in dataset.columns:
+    if "Provider ID" not in dataset1.columns:
         st.warning("⚠️ Missing `Provider ID` column.")
         return
+    # -- Defensive: Drop legacy QA columns if present
+    dataset = dataset1.drop(columns=["Is_Correct", "CP", "Error Category"], errors="ignore")
 
     provider_ids = sorted(dataset["Provider ID"].unique())
     selected_provider = st.sidebar.selectbox("Provider ID", provider_ids)
 
-    filtered_df = dataset[dataset["Provider ID"] == selected_provider]
+    filtered_df = dataset[(dataset["Provider ID"] == selected_provider) & (dataset["Status"] != "Completed" )]
 
     if filtered_df.empty:
         st.warning("No active cases for this provider.")
@@ -95,7 +94,7 @@ def render(dataset: pd.DataFrame, history_df: pd.DataFrame, username: str):
         )
         st.success(f"Saved: {action_label}")
         # NOTE: this modifies a filtered copy — doesn't persist to session/global state
-        dataset.loc[selected_index, "Status"] = "Completed"
+        dataset1.loc[selected_index, "Status"] = "Completed"
         st.rerun()
 
     if col1.button("✅ Confirm Fraud"):
