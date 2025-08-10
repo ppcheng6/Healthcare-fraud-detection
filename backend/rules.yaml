@@ -15,7 +15,7 @@ tier1:
     dataset: deceased_patients
     category: 1.Ineligible Beneficiaries
     priority: 1
-    indicator: "🪦 Patient status: Claim submitted for deceased individual (+0.55)"
+    indicator: "🪦 Patient status: Dataset submitted for deceased individual (+0.55)"
 
   - name: service for absent/not-present patient
     description: Service for absent/not-present patient
@@ -42,7 +42,7 @@ tier1:
     dataset: absent_providers
     category: 2.Ineligible or Unauthorized Providers
     priority: 15
-    indicator: "🪦 Provider status: Claim submitted by deceased or absent provider (+0.32)"
+    indicator: "🪦 Provider status: Dataset submitted by deceased or absent provider (+0.32)"
 
   - name: Provider (e.g. nurse) not authorized for  service
     description: Provider not authorized to perform service type
@@ -80,7 +80,7 @@ tier1:
     indicator: "📡 RPM/Telehealth misuse: Fake monitoring data or sessions (+0.30)"
 
   - name: Phantom billing / unperformed services
-    description: Claims submitted for services never provided
+    description: Dataset submitted for services never provided
     type: phantom_billing_check
     category: 3.No Co-Presence or Phantom Service
     priority: 3
@@ -91,49 +91,49 @@ tier1:
     type: upcoding_overbilling_check
     category: 6.Service Value Manipulation
     priority: 19
-    indicator: "📈 Upcoding/Overbilling: Claimed service level higher than documented (+0.30)"
+    indicator: "📈 Upcoding/Overbilling: service level higher than documented (+0.30)"
 
   - name: Durable Medical Equipment (DME) fraud
-    description: Fraudulent or excessive DME claims
+    description: Fraudulent or excessive DME 
     type: dme_fraud_check
     category: 9.Sector-Specific Fraud
     priority: 13
     indicator: "📦 DME fraud: Inconsistent or excessive DME orders (+0.32)"
 
   - name: Hospice/Home Health fraud
-    description: Claims for unnecessary or non-qualifying hospice or home health care
+    description: Dataset for unnecessary or non-qualifying hospice or home health care
     type: hospice_home_health_check
     category: 9.Sector-Specific Fraud
     priority: 16
     indicator: "🏠 Hospice/Home Health fraud: Patient ineligible or not home-bound (+0.31)"
 
   - name: Lab testing fraud
-    description: Invalid or redundant laboratory test claims
+    description: Invalid or redundant laboratory test 
     type: lab_testing_fraud_check
     category: 9.Sector-Specific Fraud
     priority: 17
     indicator: "🧫 Lab testing fraud: Invalid or unnecessary tests ordered (+0.30)"
 
   - name: Identity/Patient fraud
-    description: Use of stolen or fabricated patient identity to submit claims
+    description: Use of stolen or fabricated patient identity to submit dataset
     type: identity_patient_fraud_check
     category: 1.Ineligible Beneficiaries
     priority: 12
     indicator: "🕵️‍♂️ Identity fraud: Patient ID does not match legitimate beneficiary (+0.33)"
 
-  - name: Software/Claims system fraud
-    description: Manipulation of billing or claims systems to submit false claims
-    type: claims_system_fraud_check
+  - name: Software/Dataset system fraud
+    description: Manipulation of billing or dataset systems to submit false dataset
+    type: dataset_system_fraud_check #####
     category: 10.Institutional Provider Fraud
     priority: 6
-    indicator: "🖥️ System manipulation: Claims data modified fraudulently (+0.34)"
+    indicator: "🖥️ System manipulation: dataset modified fraudulently (+0.34)"
 
-  - name: False Claims Act violation
-    description: Submission of knowingly false or fraudulent claims
-    type: false_claims_act_check
+  - name: False Dataset Act violation
+    description: Submission of knowingly false or fraudulent dataset
+    type: false_claims_act_check  #####
     category: 10.Institutional Provider Fraud
     priority: 4
-    indicator: "⚖️ FCA violation: Pattern of knowingly false claims (+0.35)"
+    indicator: "⚖️ FCA violation: Pattern of knowingly false dataset (+0.35)"
 
   - name: Money laundering / wire fraud
     description: Suspicious financial flows indicating money laundering or wire fraud
@@ -150,7 +150,7 @@ tier1:
     indicator: "🔬 Research fraud: Misreporting or misuse of grant funding (+0.34)"
     
   - name: COVID-19 Fraud
-    description: Fraudulent COVID-19 claims, such as misuse of pandemic relief funds or fake services related to COVID-19.
+    description: Fraudulent COVID-19 dataset, such as misuse of pandemic relief funds or fake services related to COVID-19.
     type: covid_19_fraud_check
     category: 10.Institutional Provider Fraud
     priority: 8
@@ -183,13 +183,13 @@ tier2:
     indicator: "🕒 Overlapping time: Two services billed within same hour by provider (+0.22)"    
 
   - name: impossible 1-hour service for 20 patients in one day 
-    description: Provider claims services for 20+ patients in one hour
+    description: Provider services for 20+ patients in one hour
     type: daily_volume_check
     threshold: 20
     time_window_minutes: 1440
     category: 5.Time or Location Impossibilities
     priority: 1
-    indicator: "📈 Volume spike: Over 20 patients claimed in 1440-minute window (+0.32)"
+    indicator: "📈 Volume spike: Over 20 patients applied in 1440-minute window (+0.32)"
 
   - name: service for order incompatible with diagnosis
     description: Order incompatible with diagnosis
@@ -207,7 +207,7 @@ tier2:
     indicator: "🔁 Duplicate detection: Identical procedure billed twice within 1 day (+0.20)"
 
   - name: service for additional days
-    description: Claiming for more service days than required
+    description: Services for more service days than required
     type: extra_day_billing_check
     threshold_days: 1
     category: 4.Service Duplication
@@ -234,7 +234,7 @@ tier2:
     type: value_manipulation_check
     category: 6.Service Value Manipulation
     priority: 12
-    indicator: "💰 Value manipulation: Claim value elevated via service code swap (+0.23)"
+    indicator: "💰 Value manipulation: Dataset value elevated via service code swap (+0.23)"
 
   - name: service for unnecessary lab tests
     description: Unnecessary lab tests ordered for patient
@@ -289,7 +289,7 @@ tier2:
     indicator: "💊 Prescription irregularity: Inconsistency between requested and vendor's services (+0.24)"
 
   - name: Laboratory tests fraud
-    description: Invalid or repeated unnecessary lab test claims
+    description: Invalid or repeated unnecessary lab test
     type: sector_specific_check
     params:
       sector: lab
@@ -298,7 +298,7 @@ tier2:
     indicator: "🧫 Lab misuse: Inconsistency between requested and vendor's services (+0.24)"
 
   - name: Imaging facilities fraud
-    description: Unwarranted or inflated imaging test claims
+    description: Unwarranted or inflated imaging test 
     type: sector_specific_check
     params:
       sector: imaging
@@ -307,23 +307,23 @@ tier2:
     indicator: "🩻 Imaging abuse: Inconsistency between requested and vendor's services (+0.24)"
 
   - name: Home health (Home-bound status fraud)
-    description: Patient falsely claimed as home-bound
+    description: Patient falsely service as home-bound
     type: sector_specific_check
     params:
       sector: home
     category: 9.Sector-Specific Fraud
     priority: 15
-    indicator: "🏠 Home-bound false claim: Inconsistency between requested and vendor's services (+0.24)"
+    indicator: "🏠 Home-bound false service: Inconsistency between requested and vendor's services (+0.24)"
 
   - name: Hospital fraud
-    description: Hospital-level claim manipulation
+    description: Hospital-level service manipulation
     type: hospital_behavior_check
     category: 10.Institutional Provider Fraud
     priority: 4
     indicator: "🏥 Hospital overbilling: Institutional behavior inconsistent with patient data (+0.28)"
 
   - name: Nursing home fraud
-    description: Improper claims from nursing home providers
+    description: Improper services from nursing home providers
     type: nursing_home_check
     category: 10.Institutional Provider Fraud
     priority: 16
