@@ -58,7 +58,7 @@ def render(dataset: pd.DataFrame, history_df: pd.DataFrame):
         'AI_unnecessary_lab_fraud_score',
         'AI_up_coding_fraud_score',
         'AI_waste_score', 'AI_abuse_score',
-        't1_score', 't1_alerts'
+        't1_score', 't1_alerts', 'Fraud Label'
     ]
 
     mid_df = mid_df.drop(columns=[col for col in columns_to_drop if col in mid_df.columns])
