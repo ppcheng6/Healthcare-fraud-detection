@@ -4,6 +4,7 @@ import streamlit as st
 import tempfile
 from pyvis.network import Network
 import networkx as nx
+import re
 
 # ===============================
 # 🧠 Trend & Drift Score Caching
@@ -212,7 +213,7 @@ def download_csv(df: pd.DataFrame, label: str, filename: str):
 # ✅ QA Metrics for CP Oversight
 # ===============================
 
-def calculate_qa_cp_metrics(dataset: pd.DataFrame, fraud_labels: list) -> pd.DataFrame:
+def calculate_qa_cp_metrics(dataset: pd.DataFrame) -> pd.DataFrame:
     """
     Calculates QA oversight metrics for CP validation.
 
@@ -220,20 +221,150 @@ def calculate_qa_cp_metrics(dataset: pd.DataFrame, fraud_labels: list) -> pd.Dat
 
     Args:
         dataset: Input dataset with 'frauds' column.
-        fraud_labels: List of expected frauds (e.g., one per 40 rows).
-
+        
     Returns:
         Modified dataset with 'Is_Correct', 'Error Category', and 'CP' flag.
     """
     for i in range(len(dataset)):
-        fraud_label = fraud_labels[int(i / 40)]
-        if i % 2 == 0:
-            dataset.loc[i, "Is_Correct"] = fraud_label in dataset.loc[i, "frauds"]
+        
+        if dataset.loc[i, "Fraud Label"]=="Invalid":
+            dataset.loc[i, "Is_Correct"] = dataset.loc[i, "Fraud Category"] in dataset.loc[i, "frauds"]
         else:
-            dataset.loc[i, "Is_Correct"] = fraud_label not in dataset.loc[i, "frauds"]
-
+            dataset.loc[i, "Is_Correct"] = not(dataset.loc[i, "Fraud Category"] in dataset.loc[i, "frauds"])
+        
     dataset["CP"] = 1
     dataset["Error Category"] = dataset["Is_Correct"].apply(
         lambda x: "No Error" if x else "Incorrect Fraud Label"
     )
     return dataset
+
+
+
+def _qa_norm(x):
+    """Lowercase, strip, convert NaN/None to empty string."""
+    return "" if pd.isna(x) else str(x).strip().lower()
+
+def _qa_tokenize_frauds(fr):
+    """
+    Normalize 'frauds' to a set of tokens for exact matching.
+    Accepts list/tuple/set OR a delimited string (commas/semicolons/pipes).
+    """
+    if isinstance(fr, (list, tuple, set)):
+        return {_qa_norm(t) for t in fr if pd.notna(t)}
+    if isinstance(fr, str):
+        parts = [p for p in re.split(r"[;,|]", fr) if p.strip()]
+        return {_qa_norm(p) for p in parts}
+    return set()
+
+def compute_confusion_metrics(
+    dataset: pd.DataFrame,
+    fraud_label_col: str = "Fraud Label",
+    fraud_category_col: str = "Fraud Category",
+    frauds_col: str = "frauds",
+):
+    """
+    Compute TP/TN/FP/FN + precision/recall/F1/accuracy based on:
+      - ActualPositive: Fraud Label == 'Invalid' (case-insensitive)
+      - PredictedPositive: Fraud Category is present in 'frauds'
+
+    Returns:
+        metrics (dict): {'TP','TN','FP','FN','precision','recall','f1','accuracy'}
+        df (pd.DataFrame): copy of input with PredictedPositive, ActualPositive columns added
+    """
+    df = dataset.copy()
+
+    # Validate required columns
+    missing = [c for c in [fraud_label_col, fraud_category_col, frauds_col] if c not in df.columns]
+    if missing:
+        # Return zeros and pass-through dataframe if columns are missing
+        metrics = dict(TP=0, TN=0, FP=0, FN=0, precision=0.0, recall=0.0, f1=0.0, accuracy=0.0)
+        return metrics, df
+
+    # Predicted positive: Fraud Category ∈ fra uds
+    cat_norm = df[fraud_category_col].astype(str).str.strip().str.lower()
+    fra_tokens = df[frauds_col].apply(_qa_tokenize_frauds)
+    df["PredictedPositive"] = [c in toks for c, toks in zip(cat_norm, fra_tokens)]
+
+    # Actual positive: Fraud Label == "Invalid"
+    df["ActualPositive"] = df[fraud_label_col].apply(lambda v: _qa_norm(v) == "invalid")
+
+    # Confusion counts
+    TP = int((df["PredictedPositive"] &  df["ActualPositive"]).sum())
+    TN = int((~df["PredictedPositive"] & ~df["ActualPositive"]).sum())
+    FP = int((df["PredictedPositive"] & ~df["ActualPositive"]).sum())
+    FN = int((~df["PredictedPositive"] &  df["ActualPositive"]).sum())
+
+    # Metrics (safe divisions)
+    precision = TP / (TP + FP) if (TP + FP) > 0 else 0.0
+    recall    = TP / (TP + FN) if (TP + FN) > 0 else 0.0
+    f1        = (2 * precision * recall / (precision + recall)) if (precision + recall) > 0 else 0.0
+    accuracy  = (TP + TN) / len(df) if len(df) else 0.0
+
+    metrics = dict(
+        TP=TP, TN=TN, FP=FP, FN=FN,
+        precision=precision, recall=recall, f1=f1, accuracy=accuracy
+    )
+    return metrics, df
+
+def compute_per_category_confusion(
+    dataset: pd.DataFrame,
+    fraud_label_col: str = "Fraud Label",
+    fraud_category_col: str = "Fraud Category",
+    frauds_col: str = "frauds",
+) -> pd.DataFrame:
+    """
+    Per-category confusion metrics computed ONLY within rows of that category.
+    - ActualPositive: Fraud Label == 'Invalid' (case-insensitive)
+    - PredictedPositive: category is present in 'frauds'
+    """
+    # Reuse global computation to ensure we have the helpers/columns if available
+    _, df = compute_confusion_metrics(dataset, fraud_label_col, fraud_category_col, frauds_col)
+
+    # Pre-normalize category + label once
+    df["_cat_norm"] = (
+        df[fraud_category_col]
+        .astype(str).str.strip().str.lower()
+        if fraud_category_col in df.columns else ""
+    )
+    df["_label_invalid"] = (
+        df[fraud_label_col].apply(_qa_norm) == "invalid"
+        if fraud_label_col in df.columns else False
+    )
+
+    cats = sorted([c for c in df["_cat_norm"].dropna().unique().tolist() if c != ""])
+
+    rows = []
+    for cat in cats:
+        # 🔒 Restrict to rows that satisfy category == cat
+        df_cat = df[df["_cat_norm"] == cat].copy()
+        n_cat = len(df_cat)
+        if n_cat == 0:
+            continue
+
+        # Predicted positive within-cat: cat ∈ fra uds
+        pred_pos = df_cat.apply(lambda r: cat in _qa_tokenize_frauds(r.get(frauds_col, [])), axis=1)
+        # Actual positive within-cat: label == "invalid"
+        act_pos = df_cat["_label_invalid"]
+
+        tp = int(((pred_pos == True)  & (act_pos == True)).sum())
+        tn = int(((pred_pos == False) & (act_pos == False)).sum())
+        fp = int(((pred_pos == True)  & (act_pos == False)).sum())
+        fn = int(((pred_pos == False) & (act_pos == True)).sum())
+
+        prec = tp / (tp + fp) if (tp + fp) > 0 else 0.0
+        rec  = tp / (tp + fn) if (tp + fn) > 0 else 0.0
+        f1   = (2 * prec * rec / (prec + rec)) if (prec + rec) > 0 else 0.0
+        acc  = (tp + tn) / n_cat
+
+        rows.append({
+            "Fraud Category": cat or "(blank)",
+            "TP": tp, "TN": tn, "FP": fp, "FN": fn,
+            "Precision": round(prec, 4),
+            "Recall": round(rec, 4),
+            "F1": round(f1, 4),
+            "Accuracy": round(acc, 4),
+            "Support": n_cat,
+        })
+
+    return pd.DataFrame(rows).sort_values(["F1", "Recall", "Precision"], ascending=False)
+
