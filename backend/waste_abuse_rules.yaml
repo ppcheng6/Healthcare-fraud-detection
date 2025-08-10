@@ -70,7 +70,7 @@ abuse:
 
   - condition: modifier_volume_abuse
     score: 0.25
-    indicator: "📈 Too many modifier claims in one day by provider (+0.25)"
+    indicator: "📈 Too many modifier dataset in one day by provider (+0.25)"
     params:
       modifier_threshold: 5
 
