@@ -697,6 +697,7 @@ def evaluate_rules(current_row, history_df, rules, provider_role="doctor", evide
         elif rule['type'] == 'false_claims_act_check':
             model = MODELS["false_claims"]["model"]
             label_encode = MODELS["false_claims"]["label_encoder"]
+            row_clean = current_row.drop(['Patient ID', 'Provider ID', 'Date', 'Time'])
             if fraud_detection(model, label_encode, row_clean):
                 alert_triggered = True
                 alert_details = f"{indicator}: False Claims Act pattern detected"
@@ -742,7 +743,7 @@ def evaluate_rules(current_row, history_df, rules, provider_role="doctor", evide
                 alert_details = f"{indicator}: RPM/Telehealth pattern detected"
                 frauds.append("RPM/Telemedicine Fraud")
         
-        elif rule['type'] == 'claims_system_fraud_check':
+        elif rule['type'] == 'dataset_system_fraud_check':
             model = MODELS["software_claims"]["model"]
             label_encode = MODELS["software_claims"]["label_encoder"]
             row_clean = current_row.drop(['Patient ID', 'Provider ID', 'Date', 'Time'])
