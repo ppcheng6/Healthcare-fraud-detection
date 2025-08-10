@@ -28,7 +28,7 @@ def render(dataset1: pd.DataFrame, history_df: pd.DataFrame, username: str):
         st.warning("⚠️ Missing `Provider ID` column.")
         return
     # -- Defensive: Drop legacy QA columns if present
-    dataset = dataset1.drop(columns=["Is_Correct", "CP", "Error Category"], errors="ignore")
+    dataset = dataset1.drop(columns=["Is_Correct", "CP", "Error Category", "Fraud Label"], errors="ignore")
 
     provider_ids = sorted(dataset["Provider ID"].unique())
     selected_provider = st.sidebar.selectbox("Provider ID", provider_ids)
