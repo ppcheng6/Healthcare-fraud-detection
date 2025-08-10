@@ -3,6 +3,8 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import seaborn as sns
 from app_pages.dashboard_utils import calculate_qa_cp_metrics
+from app_pages.dashboard_utils import compute_confusion_metrics, compute_per_category_confusion
+import re
 
 def render(dataset: pd.DataFrame):
     """
@@ -24,26 +26,43 @@ def render(dataset: pd.DataFrame):
     # --------------------------------------
     # Step 1: Calculate metrics and ensure CP column
     # --------------------------------------
-    fraud_labels = [
-        "Prescription Fraud", "Kickbacks and Referral Fraud", "RPM/Telemedicine Fraud",
-        "Phantom Billing / Unperformed Services", "Upcoding / Overbilling", "DME Fraud",
-        "Hospice/Home Health Fraud", "COVID-19 Fraud", "Lab Testing Fraud",
-        "Identity/Patient Fraud", "Software/Claims System Fraud", "False Claims Act Violation",
-        "Money Laundering / Wire Fraud", "Grant / Research Fraud", "Other"
-    ]
 
-    dataset = calculate_qa_cp_metrics(dataset, fraud_labels)
+    dataset = calculate_qa_cp_metrics(dataset)
     dataset["CP"] = 1  # Ensure column exists
+       
+    # ---------------------------
+    # step 2: Confusion Matrix (TP/TN/FP/FN) — aligned with new QA logic
+    # ---------------------------
+       
+    # After: dataset = calculate_qa_cp_metrics(dataset)
+    metrics, dataset = compute_confusion_metrics(dataset)
+    
+    st.subheader("🧪 Confusion Matrix (CP vs. Ground Truth)")
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("TP", metrics["TP"])
+    c2.metric("TN", metrics["TN"])
+    c3.metric("FP", metrics["FP"])
+    c4.metric("FN", metrics["FN"])
+    
+    m1, m2, m3, m4 = st.columns(4)
+    m1.metric("Precision", f"{metrics['precision']:.2%}")
+    m2.metric("Recall",    f"{metrics['recall']:.2%}")
+    m3.metric("F1-Score",  f"{metrics['f1']:.2%}")
+    m4.metric("Accuracy",  f"{metrics['accuracy']:.2%}")
+    
+    # Optional per-category table
+    per_cat_df = compute_per_category_confusion(dataset)
+    st.dataframe(per_cat_df, use_container_width=True)
 
     # --------------------------------------
-    # Step 2: Validate required columns
+    # Step 3: Validate required columns
     # --------------------------------------
     if "Is_Correct" not in dataset.columns:
         st.warning("⚠️ `Is_Correct` column not found; unable to calculate error categories.")
         return
 
     # --------------------------------------
-    # Step 3: Assign error categories
+    # Step 4: Assign error categories
     # --------------------------------------
     dataset["Error Category"] = dataset.apply(
         lambda row: "Incorrect Fraud Label" if not row["Is_Correct"] else "No Error",
@@ -52,7 +71,7 @@ def render(dataset: pd.DataFrame):
     errors_df = dataset[dataset["Error Category"] != "No Error"]
 
     # --------------------------------------
-    # Step 4: Heatmap of CP errors by fraud category
+    # Step 5: Heatmap of CP errors by fraud category
     # --------------------------------------
     st.subheader("📊 CP Errors by Category (Heatmap)")
 
@@ -81,7 +100,7 @@ def render(dataset: pd.DataFrame):
         st.pyplot(fig)
 
         # --------------------------------------
-        # Step 5: Rankings by error rate
+        # Step 6: Rankings by error rate
         # --------------------------------------
         st.subheader("🏅 Ranked CPs by Error Rate")
 
