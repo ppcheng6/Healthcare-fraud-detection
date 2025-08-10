@@ -173,8 +173,7 @@ def load_dataset(history_df):
         for col in json_fields:
             synthetic_df[col] = synthetic_df[col].apply(safe_json_load)
 
-        synthetic_df = synthetic_df.drop(columns=['Fraud Label'], errors='ignore')
-
+        
         # Re-run AI evaluation on 1st row
         invalid_dataset = []
         row = synthetic_df.iloc[0]
