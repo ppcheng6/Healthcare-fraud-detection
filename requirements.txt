@@ -11,3 +11,4 @@ pyvis==0.3.2
 pydeck==0.8.0
 matplotlib==3.9.2
 seaborn==0.13.2
+bcrypt==3.2.0
