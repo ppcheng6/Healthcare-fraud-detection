@@ -99,6 +99,7 @@ pip install -r requirements.txt
 │   │   │   │                      # Displays detailed claim view
 │   │   │   │                      # Enables decision-taking: Confirm Fraud / Mark Valid / Flag for Policy Review 
 │   │   │   ├── t2_analysis.py     # A metric count of such cases
+│   ├── training_pipeline.py             # Robust SMOTE/SMOTENC - Random forest training pipeline
 │   ├── ai_model.py             # ML/AI model inference
 │   ├── auth.py                 # 🔐 Handles user authentication using SHA-256 password hashing
 │   ├── data_set.py             # Lookup tables (IDs, locations, services, etc.)
