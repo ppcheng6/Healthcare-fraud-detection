@@ -529,6 +529,70 @@ def fraud_detection(rf, encoders, row):
     X_input = x_new[rf.feature_names_in_]
     return rf.predict(X_input)[0]=='Invalid'
 
+    """
+    Run a trained model on a single claim row to decide if it's likely fraud.
+
+    Compatible with models saved by training_pipeline.py:
+      - SMOTENC path: a plain RandomForest expecting ordinal-encoded categoricals.
+      - SMOTE+OneHot path: an sklearn/imblearn Pipeline that still expects
+        ordinal ints for categorical columns (then one-hots internally).
+
+    Args:
+        rf: Trained classifier or sklearn/imblearn Pipeline.
+        encoders: dict[str, LabelEncoder] produced by training_pipeline.py.
+        row: dict or pandas.Series for a single claim.
+
+    Returns:
+        bool: True if model predicts "Invalid", else False.
+    """
+    # 1) Normalize to 1-row DataFrame
+    x_new = pd.DataFrame([dict(row)])
+
+    # 2) Referral presence → 0/1 (mirrors training)
+    if "Referral" in x_new.columns:
+        x_new["Referral"] = np.where(
+            x_new["Referral"].isna() | x_new["Referral"].astype(str).isin(["", "N/A"]),
+            0, 1
+        ).astype(int)
+
+    # 3) Ensure POS is numeric (bytes/str -> int; NaN -> 0)
+    if "POS" in x_new.columns:
+        v = x_new.iloc[0]["POS"]
+        if isinstance(v, (bytes, bytearray, memoryview)):
+            x_new.loc[:, "POS"] = int.from_bytes(bytes(v), byteorder="little", signed=False)
+        else:
+            x_new["POS"] = pd.to_numeric(x_new["POS"], errors="coerce").fillna(0).astype(int)
+
+    # 4) Apply saved LabelEncoders (ordinal coding for categoricals)
+    enc_map = encoders if isinstance(encoders, dict) else {}
+    for col, le in enc_map.items():
+        # Ensure column exists; if missing, create as "Unknown"
+        if col not in x_new.columns:
+            x_new[col] = "Unknown"
+        ser = x_new[col].astype(str).fillna("Unknown")
+        known = getattr(le, "classes_", np.array(["Unknown"]))
+        # Map unseen to "Unknown" when available, else to first known class
+        if "Unknown" in known:
+            ser = ser.where(ser.isin(known), "Unknown")
+        else:
+            ser = ser.where(ser.isin(known), known[0])
+        x_new[col] = le.transform(ser)
+
+    # 5) If estimator exposes its expected features, align and fill missing with 0
+    if hasattr(rf, "feature_names_in_"):
+        for col in rf.feature_names_in_:
+            if col not in x_new.columns:
+                x_new[col] = 0
+        X_input = x_new[rf.feature_names_in_]
+    else:
+        # Pipelines often select columns internally; just pass what we have
+        X_input = x_new
+
+    # 6) Predict and return boolean
+    pred = rf.predict(X_input)
+    return str(pred[0]).lower() == "invalid"
+
+
 def sort_rules_by_priority(rules):
     return sorted(rules, key=lambda r: r.get("priority", 10))
     
