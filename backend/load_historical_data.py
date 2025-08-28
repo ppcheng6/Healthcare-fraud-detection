@@ -172,11 +172,10 @@ def load_dataset(history_df):
         ]
         for col in json_fields:
             synthetic_df[col] = synthetic_df[col].apply(safe_json_load)
-
         
         # Re-run AI evaluation on 1st row
         invalid_dataset = []
-        row = synthetic_df.iloc[0]
+        row = synthetic_df.iloc[-1]
         row['Time'] = time_str
         row['Date'] = date_str
 
@@ -184,11 +183,13 @@ def load_dataset(history_df):
 
         if result[0]['fraud_score'] > 0:
             invalid_dataset.append(result[0])
-
-        invalid_dataset_df = pd.concat(invalid_dataset, axis=1).T
-        synthetic_df.iloc[0:1] = invalid_dataset_df.iloc[0:1].values
+        try:
+            invalid_dataset_df = pd.concat(invalid_dataset, axis=1).T
+            synthetic_df.iloc[0:1] = invalid_dataset_df.iloc[0:1].values
+            
+        except:
+            pass
         synthetic_df["Status"] = "Pending"
-
         return synthetic_df
     else:
         print("⚠️ Synthetic dataset hash mismatch!")
