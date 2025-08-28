@@ -121,71 +121,156 @@ def timed(func):
 # Kickback Scheme Detection (vectorized)
 # ===================================
 @timed
-def kickback_scheme(df):
+def kickback_scheme(df: pd.DataFrame):
     """
-    Detects potential kickback schemes based on vendor concentration and patient-provider patterns.
-    
-    Args:
-        df (pd.DataFrame): Input claims data including columns ['Provider ID', 'Vendor', 'Patient ID', 'kickback'].
-    
-    Returns:
-        tuple: (score (float), updated DataFrame)
+    Detects potential kickback schemes for the LAST row by combining:
+      - Vendor concentration for the provider (max share among that provider's vendors)
+      - Vendor diversity penalty (fewer vendors used vs global)
+    Falls back to repeated patient-provider contacts if 'Vendor' is missing.
+    Returns: (score: float, updated_df: pd.DataFrame)
     """
+    df = df.copy()
+    if df.empty:
+        return 0.0, df
 
-    scaler = MinMaxScaler()
-    
-    if 'Vendor' in df.columns:
-        group_counts = df.groupby(['Provider ID', 'Vendor'])['Patient ID'].nunique().reset_index(name='unique_patient_count')
-        df = df.merge(group_counts, on=['Provider ID', 'Vendor'], how='left')
-        scaled = scaler.fit_transform(group_counts[['unique_patient_count']])
-        kickback_pattern = scaled[-1] if len(scaled) else 0.0
-        vendor_network = df.groupby('Provider ID')['Vendor'].nunique().reset_index(name='unique_vendors')
-        vendor_total = df['Vendor'].nunique() - 1
-        df = df.merge(vendor_network, on='Provider ID', how='left')
-        network_score = df['unique_vendors'] / vendor_total if vendor_total > 0 else 0.0
+    last = df.iloc[-1]
+    provider_id = last.get('Provider ID', None)
+
+    # Defaults
+    conc_score = 0.0
+    diversity_penalty = 0.0
+
+    if 'Vendor' in df.columns and provider_id is not None:
+        # unique patients per (provider, vendor)
+        group_counts = (
+            df.groupby(['Provider ID', 'Vendor'])['Patient ID']
+              .nunique()
+              .rename('unique_patient_count')
+              .reset_index()
+        )
+
+        if not group_counts.empty:
+            prov = group_counts[group_counts['Provider ID'] == provider_id]
+
+            # Concentration (max vendor share for this provider)
+            total = prov['unique_patient_count'].sum()
+            if total > 0:
+                conc_score = float((prov['unique_patient_count'] / total).max())
+            else:
+                conc_score = 0.0
+
+            # Diversity penalty (fewer vendors used vs global)
+            provider_vendors = int(prov['Vendor'].nunique())
+            global_vendors = int(df['Vendor'].nunique()) or 1
+            diversity_ratio = provider_vendors / float(global_vendors)
+            diversity_penalty = max(0.0, 1.0 - diversity_ratio)
+        else:
+            # No vendor observations -> neutral
+            conc_score = 0.0
+            diversity_penalty = 0.0
+
     else:
-        group_counts = df.groupby(['Provider ID', 'Patient ID']).size().reset_index(name='visit_count1')
-        df = df.merge(group_counts, on=['Provider ID', 'Patient ID'], how='left')
-        scaled = scaler.fit_transform(group_counts[['visit_count1']])
-        kickback_pattern = scaled[-1] if len(scaled) else 0.0
-        network_score = 0.0
+        # Fallback: use repeated patient-provider visit concentration as a proxy
+        pp_counts = (
+            df.groupby(['Provider ID', 'Patient ID'])
+              .size()
+              .rename('visit_count')
+              .reset_index()
+        )
+        if provider_id is not None and not pp_counts.empty:
+            prov = pp_counts[pp_counts['Provider ID'] == provider_id]
+            if not prov.empty:
+                max_visits = float(prov['visit_count'].max())
+                # Normalize by 95th percentile across all pairs to cap outliers
+                q95 = float(np.percentile(pp_counts['visit_count'], 95)) if not pp_counts.empty else 1.0
+                q95 = max(q95, 1.0)
+                conc_score = min(max_visits / q95, 1.0)
+            diversity_penalty = 0.0  # no vendor dimension here
+        else:
+            conc_score = 0.0
+            diversity_penalty = 0.0
 
-    fraud_signal = kickback_pattern + network_score
-    historical = df['kickback'][:-1].tolist() + [fraud_signal[0]]
-    score = normalize(fraud_signal, min(historical), max(historical))
-    df.at[df.index[-1], 'kickback'] = fraud_signal
+    # Combine signals (tune weights as needed)
+    raw = 0.6 * conc_score + 0.4 * diversity_penalty
+
+    # Persist features for transparency/debugging
+    df.at[df.index[-1], 'kickback_concentration'] = conc_score
+    df.at[df.index[-1], 'kickback_diversity_penalty'] = diversity_penalty
+    df.at[df.index[-1], 'kickback_raw'] = raw
+
+    # Normalize to [0,1] against history of kickback_raw (including current)
+    history = df.iloc[:-1]['kickback_raw'].dropna().tolist() if 'kickback_raw' in df.columns else []
+    nums = np.array(history + [raw], dtype=float)
+    smin, smax = float(nums.min()), float(nums.max())
+    score = 0.0 if (smax - smin) < 1e-9 else float((raw - smin) / (smax - smin))
+
+    df.at[df.index[-1], 'kickback'] = score
     return score, df
+
 
 # ===================================
 # Multiple Unnecessary Services (vectorized)
 # ===================================
 @timed
-def multiple_unnecessary_services(df):
+def multiple_unnecessary_services(df: pd.DataFrame):
     """
     Scores a patient-provider encounter for redundant or excessive service usage.
-    
-    Args:
-        df (pd.DataFrame): Input data with columns ['Patient ID', 'Provider ID', 'Date', 'CPT_HCPCS', 'Diagnosis'].
-    
-    Returns:
-        tuple: (score (float), updated DataFrame)
-    """
 
-    last_row = df.iloc[-1]
-    key = (last_row['Patient ID'], last_row['Provider ID'], last_row['Date'])
-    group = df[
-        (df['Patient ID'] == key[0]) &
-        (df['Provider ID'] == key[1]) &
-        (df['Date'] == key[2])
-    ]
-    services = group['CPT_HCPCS'].tolist()
-    dx = group['Diagnosis'].iloc[0]
-    num_services = len(services)
-    redundant = sum(1 for pair in mutually_exclusive_services if all(s in services for s in pair))
-    avg_compatibility = np.mean([1.0 if s in diagnosis_service_map.get(dx, []) else 0.0 for s in services])
-    duplicate = int(len(services) != len(set(services)))
-    df.loc[df.index[-1], ['num_services', 'redundant', 'avg_compatibility', 'duplicate']] = [num_services, redundant, avg_compatibility, duplicate]
-    features = df[['num_services', 'redundant', 'avg_compatibility', 'duplicate']]
+    Safeties:
+      - Coerces Date to datetime
+      - Handles missing columns
+      - Falls back if the encounter group is empty (uses last row)
+    """
+    df = df.copy()
+
+    # Required columns check
+    required = ['Patient ID', 'Provider ID', 'Date', 'CPT_HCPCS', 'Diagnosis']
+    missing = [c for c in required if c not in df.columns]
+    if missing:
+        # Write zeros so downstream code has consistent columns
+        df.loc[df.index[-1], ['num_services', 'redundant', 'avg_compatibility', 'duplicate']] = [0, 0, 0.0, 0]
+        return 0.0, df
+
+    # Ensure datetime for robust equality
+    if not np.issubdtype(df['Date'].dtype, np.datetime64):
+        df['Date'] = pd.to_datetime(df['Date'], errors='coerce')
+
+    last = df.iloc[-1]
+    pid, prov, when = last['Patient ID'], last['Provider ID'], last['Date']
+
+    # Group rows for the same encounter (patient+provider+exact timestamp)
+    group = df[(df['Patient ID'] == pid) &
+               (df['Provider ID'] == prov) &
+               (df['Date'] == when)]
+
+    # Fallback: if the group is empty (NaT or type mismatch), use the last row only
+    if group.empty:
+        services = [last.get('CPT_HCPCS')]
+        dx = last.get('Diagnosis', '')
+    else:
+        services = group['CPT_HCPCS'].astype(str).tolist()
+        dx = str(group['Diagnosis'].iloc[0]) if 'Diagnosis' in group.columns and not group['Diagnosis'].empty else str(last.get('Diagnosis', ''))
+
+    # Feature engineering
+    num_services = len([s for s in services if pd.notna(s)])
+    redundant = sum(1 for pair in mutually_exclusive_services if all(str(s) in set(map(str, services)) for s in pair))
+
+    compat_flags = []
+    allowed_for_dx = set(map(str, diagnosis_service_map.get(dx, [])))
+    for s in services:
+        compat_flags.append(1.0 if str(s) in allowed_for_dx else 0.0)
+    avg_compatibility = float(np.mean(compat_flags)) if compat_flags else 0.0
+
+    duplicate = int(len(services) != len(set(map(str, services))))
+
+    # Persist engineered features
+    df.loc[df.index[-1], ['num_services', 'redundant', 'avg_compatibility', 'duplicate']] = \
+        [num_services, redundant, avg_compatibility, duplicate]
+
+    # Train/score (NaN/inf safe)
+    features = (df[['num_services', 'redundant', 'avg_compatibility', 'duplicate']]
+                .replace([np.inf, -np.inf], np.nan)
+                .fillna(0.0))
     score = unnecessary_services_trainer.maybe_train(features)
     return score, df
 
