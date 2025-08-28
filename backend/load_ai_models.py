@@ -7,6 +7,7 @@ from datetime import datetime
 MODEL_DIR = "models"
 
 # List of models and label encoders to load with versioning
+
 MODEL_CONFIG = {
     "upcoding": ("rf_upcoding_model.pkl", "label_upcoding.pkl"),
     "lab_testing": ("rf_lab_testing_model.pkl", "label_lab_testing.pkl"),
@@ -20,9 +21,12 @@ MODEL_CONFIG = {
     "software_claims": ("rf_software_claims_model.pkl", "label_software_claims.pkl"),
     "prescription": ("rf_prescription_model.pkl", "label_prescription.pkl"),
     "identity": ("rf_identity_model.pkl", "label_identity.pkl"),
-    "covid": ("rf_covid_model.pkl", "label_covid.pkl"),
-    "other": ("rf_other_model.pkl", "label_other.pkl"),
+    "phantom": ("rf_phantom.pkl", "label_phantom.pkl")
+    
 }
+
+
+
 
 def load_model_with_metadata(model_path):
     """Load model or metadata-wrapped model."""
