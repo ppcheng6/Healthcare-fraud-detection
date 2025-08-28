@@ -41,6 +41,9 @@ def render(dataset1: pd.DataFrame):
     # -- Defensive: Drop legacy QA columns if present
     dataset = dataset1.drop(columns=["Is_Correct", "CP", "Error Category"], errors="ignore")
     
+    # Ensure fraud_score is numeric
+    dataset["fraud_score"] = pd.to_numeric(dataset["fraud_score"], errors="coerce")
+    
     high_risk_df = dataset[dataset["fraud_score"] >= fraud_score_threshold]
 
     if flagged_only:
