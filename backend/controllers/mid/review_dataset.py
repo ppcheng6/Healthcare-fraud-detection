@@ -26,15 +26,22 @@ def render(mid_df: pd.DataFrame, dataset: pd.DataFrame, history_df: pd.DataFrame
             st.error(f"❌ Required column missing: `{col}`")
             return
 
-    provider_ids = sorted(mid_df["Provider ID"].dropna().unique().tolist())
+    # Ensure fraud_score is numeric
+    mid_df["fraud_score"] = pd.to_numeric(mid_df["fraud_score"], errors="coerce")
+    
+    # Sidebar filters
 
+    fraud_thresh = st.sidebar.slider("Min Fraud Score", 0.0, 2.0, 0.5, 0.05)
+    filtered_df1 = mid_df[
+        (mid_df["fraud_score"] >= fraud_thresh) &
+        (mid_df["Status"] != "Completed")
+    ]    
+    provider_ids = sorted(filtered_df1["Provider ID"].dropna().unique().tolist())
     if not provider_ids:
         st.warning("⚠️ No available providers to review.")
         return
-
-    # Sidebar filters
+    
     selected_provider = st.sidebar.selectbox("Provider ID", provider_ids)
-    fraud_thresh = st.sidebar.slider("Min Fraud Score", 0.0, 2.0, 0.5, 0.05)
 
     # Filter logic
     filtered_df = mid_df[
