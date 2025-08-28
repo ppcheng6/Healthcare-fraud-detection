@@ -62,7 +62,7 @@ def render(dataset: pd.DataFrame, history_df: pd.DataFrame):
     ]
 
     mid_df = mid_df.drop(columns=[col for col in columns_to_drop if col in mid_df.columns])
-
+ 
     # === Route to Appropriate Section ===
     if section == "My Queue":
          my_queue.render(mid_df, username)
