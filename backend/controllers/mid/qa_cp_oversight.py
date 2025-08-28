@@ -77,20 +77,20 @@ def render(dataset: pd.DataFrame):
 
     if not errors_df.empty:
         # Force column types
-        errors_df["Fraud Category"] = errors_df["Fraud Category"].astype(str)
-        errors_df["Error Category"] = errors_df["Error Category"].astype(str)
+        errors_df["Fraud Category"] = errors_df["FraudType"].astype(str)
+        errors_df["Error Category"] = errors_df["FraudType"].astype(str)
 
         # Group and pivot
-        heatmap_df = errors_df.groupby(["Fraud Category", "Error Category"]).size().reset_index(name="Count")
+        heatmap_df = errors_df.groupby(["FraudType", "Error Category"]).size().reset_index(name="Count")
 
         pivot_table = heatmap_df.pivot(
-            index="Fraud Category",
+            index="FraudType",
             columns="Error Category",
             values="Count"
         ).fillna(0)
 
         # Align ordering with full dataset
-        fraud_categories = dataset["Fraud Category"].unique()
+        fraud_categories = dataset["FraudType"].unique()
         error_categories = errors_df["Error Category"].unique()
         pivot_table = pivot_table.reindex(index=fraud_categories, columns=error_categories, fill_value=0)
 
@@ -104,10 +104,10 @@ def render(dataset: pd.DataFrame):
         # --------------------------------------
         st.subheader("🏅 Ranked CPs by Error Rate")
 
-        total_reviews = dataset.groupby("Fraud Category").size().reset_index(name="Total Reviews")
-        total_errors = errors_df.groupby("Fraud Category").size().reset_index(name="Total Errors")
+        total_reviews = dataset.groupby("FraudType").size().reset_index(name="Total Reviews")
+        total_errors = errors_df.groupby("FraudType").size().reset_index(name="Total Errors")
 
-        merged_df = pd.merge(total_reviews, total_errors, on="Fraud Category", how="left").fillna(0)
+        merged_df = pd.merge(total_reviews, total_errors, on="FraudType", how="left").fillna(0)
         merged_df["Error Rate (%)"] = round((merged_df["Total Errors"] / merged_df["Total Reviews"]) * 100, 2)
         ranked_df = merged_df.sort_values(by="Error Rate (%)", ascending=False)
 
