@@ -40,14 +40,23 @@ def render(dataset: pd.DataFrame):
     # 🎛️ Sidebar Filters
     # -------------------------------------
     st.sidebar.header("🔍 Filters")
+    
+    # Ensure fraud_score is numeric
+    invalid_df["fraud_score"] = pd.to_numeric(invalid_df["fraud_score"], errors="coerce")
 
-    provider_ids = invalid_df["Provider ID"].unique().tolist()
-    selected_provider = st.sidebar.selectbox("Provider ID", provider_ids)
-
+     
     threshold = st.sidebar.slider(
         "Minimum Fraud Score",
         min_value=0.0, max_value=2.0, value=0.5, step=0.05
     )
+    
+    filtered_df1 = invalid_df[
+        (invalid_df["fraud_score"] >= threshold) &
+        (invalid_df["Status"] != "Completed")
+    ]    
+    provider_ids = sorted(filtered_df1["Provider ID"].dropna().unique().tolist())    
+    selected_provider = st.sidebar.selectbox("Provider ID", provider_ids)
+
 
     # Apply filters
     filtered_df = invalid_df[
