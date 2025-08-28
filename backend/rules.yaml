@@ -148,21 +148,7 @@ tier1:
     category: 10.Institutional Provider Fraud
     priority: 7
     indicator: "🔬 Research fraud: Misreporting or misuse of grant funding (+0.34)"
-    
-  - name: COVID-19 Fraud
-    description: Fraudulent COVID-19 dataset, such as misuse of pandemic relief funds or fake services related to COVID-19.
-    type: covid_19_fraud_check
-    category: 10.Institutional Provider Fraud
-    priority: 8
-    indicator: "🦠 COVID-19 fraud: Misuse of pandemic funds or fake COVID-related services (+0.34)"
 
-  - name: Other Unclassified Fraud
-    description: Any suspicious activity or fraud patterns that do not fall into predefined categories.
-    type: other_fraud_check
-    category: 10.Institutional Provider Fraud
-    priority: 9
-    indicator: "⚡ Other anomaly: Pattern does not match any known fraud type (+0.34)"
-   
 
 tier2:
 
