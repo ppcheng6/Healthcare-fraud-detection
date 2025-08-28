@@ -1,0 +1,36 @@
+{
+  "generated_at": "2025-08-27T11:37:50.465815+00:00",
+  "source": "pre_split_csv",
+  "csv": null,
+  "train_csv": "D:\\Python_work\\2025\\5_19_Fraud Anomaly detection\\AI_integration\\RTFD -phase3_revised\\data\\train_data.csv",
+  "test_csv": "D:\\Python_work\\2025\\5_19_Fraud Anomaly detection\\AI_integration\\RTFD -phase3_revised\\data\\test_data.csv",
+  "sqlite": null,
+  "table": null,
+  "rows": 116923,
+  "author": "unknown",
+  "balancer": "smote",
+  "summary": [
+    {
+      "model_key": "phantom",
+      "fraud_category": "Phantom Billing / Unperformed Services Fraud",
+      "model_path": "models\\rf_phantom.pkl",
+      "labels_path": "models\\label_phantom.pkl",
+      "n_train": 79138,
+      "n_test": 19785,
+      "f1_Invalid": 0.0,
+      "f1_Valid": 0.9919,
+      "accuracy": 0.984,
+      "balancer": {
+        "applied": true,
+        "strategy": 1.0,
+        "k_neighbors": 5,
+        "before": {
+          "Valid": 77938,
+          "Phantom Billing / Unperformed Services Fraud": 1200
+        },
+        "after": null,
+        "mode": "smote"
+      }
+    }
+  ]
+}
