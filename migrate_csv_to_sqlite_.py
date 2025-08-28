@@ -15,8 +15,14 @@ history_df = load()
 # ============================
 DB_PATH = "data/synthetic_dataset.db"
 CSV_FILES = {
-    "synthetic_dataset": "data/SYNTHETIC  DATASET FINAL FROM OIG.csv",
+    "synthetic_dataset": "data/test_data2.csv",
 }
+
+if os.path.exists(DB_PATH):
+    os.remove(DB_PATH)
+    print(f"Deleted existing database at {DB_PATH}")
+else:
+    print("No existing database found.")
 
 # ============================
 # UTILS
@@ -78,6 +84,8 @@ def migrate_csv_to_sqlite():
 
         try:
             df = pd.read_csv(csv_file)
+            df = df.dropna(how='all')
+           
             df = load_dataset(history_df, df)
             
             # Specify columns
