@@ -18,8 +18,8 @@ def render(dataset1: pd.DataFrame, history_df: pd.DataFrame, username: str):
     dataset = dataset1.drop(columns=["Is_Correct", "CP", "Error Category"], errors="ignore")
 
     # -- Step 1: Sliders
-    edge_threshold = st.slider("Edge Threshold", 0.5, 1.0, 0.85, 0.01)
-    anomaly_threshold = st.slider("Anomaly Threshold", 0.5, 1.0, 0.7, 0.01)
+    edge_threshold = st.slider("Edge Threshold", 0.3, 1.0, 0.5, 0.01)
+    anomaly_threshold = st.slider("Anomaly Threshold", 0.3, 1.0, 0.4, 0.01)
 
     # -- Step 2: Define AI score columns
     fraud_score_cols = [
