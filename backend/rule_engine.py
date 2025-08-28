@@ -527,7 +527,7 @@ def fraud_detection(rf, encoders, row):
 
     # Predict using expected columns
     X_input = x_new[rf.feature_names_in_]
-    return rf.predict(X_input)[0]=='Invalid'
+    return rf.predict(X_input)[0]!='Valid'
 
     """
     Run a trained model on a single claim row to decide if it's likely fraud.
@@ -726,7 +726,7 @@ def evaluate_rules(current_row, history_df, rules, provider_role="doctor", evide
             if fraud_detection(model, label_encode, row_clean):
                 alert_triggered = True
                 alert_details = f"{indicator}: Upcoding/overbilling pattern detected"
-                frauds.append("Upcoding / Overbilling")
+                frauds.append("Upcoding/Overbilling Fraud")
         
         elif rule['type'] == 'lab_testing_fraud_check':
             model = MODELS["lab_testing"]["model"]
@@ -765,7 +765,7 @@ def evaluate_rules(current_row, history_df, rules, provider_role="doctor", evide
             if fraud_detection(model, label_encode, row_clean):
                 alert_triggered = True
                 alert_details = f"{indicator}: False Claims Act pattern detected"
-                frauds.append("False Claims Act Violation")
+                frauds.append("False Claims Act Violation Fraud")
         
         elif rule['type'] == 'grant_research_fraud_check':
             model = MODELS["grant_research"]["model"]
@@ -775,7 +775,7 @@ def evaluate_rules(current_row, history_df, rules, provider_role="doctor", evide
             if fraud_detection(model, label_encode, row_clean):
                 alert_triggered = True
                 alert_details = f"{indicator}: Invalid Grant/Research pattern detected"
-                frauds.append("Grant / Research Fraud")
+                frauds.append("Grant/Research Fraud")
         
         elif rule['type'] == 'kickback_referral_check':
             model = MODELS["kickbacks"]["model"]
@@ -795,7 +795,7 @@ def evaluate_rules(current_row, history_df, rules, provider_role="doctor", evide
             if fraud_detection(model, label_encode, row_clean):
                 alert_triggered = True
                 alert_details = f"{indicator}: Money laundering/wire fraud pattern detected"
-                frauds.append("Money Laundering / Wire Fraud")
+                frauds.append("Money Laundering/Wire Fraud")
         
         elif rule['type'] == 'rpm_telehealth_check':
             model = MODELS["rpm_telemedicine"]["model"]
@@ -818,10 +818,14 @@ def evaluate_rules(current_row, history_df, rules, provider_role="doctor", evide
                 frauds.append("Software/Claims System Fraud")
         
         elif rule['type'] == 'phantom_billing_check': ### 
-            if is_phantom_billing_invalid(current_row.get("Service_Justification")):
+            model = MODELS["phantom"]["model"]
+            label_encode = MODELS["phantom"]["label_encoder"]
+            row_clean = current_row.drop(['Patient ID', 'Provider ID', 'Date', 'Time'])
+            
+            if fraud_detection(model, label_encode, row_clean):
                 alert_triggered = True
                 alert_details = f"{indicator}: Phantom billing pattern detected"
-                frauds.append("Phantom Billing / Unperformed Services")
+                frauds.append("Phantom Billing/Unperformed Services Fraud")
         
         elif rule['type'] == 'prescription_fraud_check':
             model = MODELS["prescription"]["model"]
@@ -842,27 +846,7 @@ def evaluate_rules(current_row, history_df, rules, provider_role="doctor", evide
                 alert_triggered = True
                 alert_details = f"{indicator}: Patient ID found in known invalid/stolen list" 
                 frauds.append("Identity/Patient Fraud")
-                
-        elif rule['type'] == 'covid_19_fraud_check':
-            model = MODELS["covid"]["model"]
-            label_encode = MODELS["covid"]["label_encoder"]
-            row_clean = current_row.drop(['Patient ID', 'Provider ID', 'Date', 'Time'])
-            
-            if fraud_detection(model, label_encode, row_clean):
-                alert_triggered = True
-                alert_details = f"{indicator}: Patient ID found in known invalid/stolen list" 
-                frauds.append("COVID-19 Fraud")
-                
-        elif rule['type'] == 'other_fraud_check':
-            model = MODELS["other"]["model"]
-            label_encode = MODELS["other"]["label_encoder"]
-            row_clean = current_row.drop(['Patient ID', 'Provider ID', 'Date', 'Time'])
-            
-            if fraud_detection(model, label_encode, row_clean):
-                alert_triggered = True
-                alert_details = f"{indicator}: Patient ID found in known invalid/stolen list" 
-                frauds.append("Other")
-                
+              
         if alert_triggered:
             T1_flagged = 1
             total_score += score
@@ -888,11 +872,13 @@ def evaluate_rules(current_row, history_df, rules, provider_role="doctor", evide
             if daily_volume_check(history_df, current_row, rule['threshold'], rule['time_window_minutes']):
                 alert_triggered = True
                 alert_details = f"{indicator}: More than {rule['threshold']} services within {rule['time_window_minutes']} minutes"
-
-        elif rule['type'] == 'order_diagnosis_check':
-            if not check_order_matches_diagnosis(current_row.get("CPT_HCPCS", ""), current_row.get("Diagnosis", ""), diagnosis_service_map):
-                alert_triggered = True
-                alert_details = f"{indicator}: Service '{current_row.get('CPT_HCPCS', '')}' not matched with diagnosis '{current_row.get('Diagnosis', '')}'"
+        
+               
+        #elif rule['type'] == 'order_diagnosis_check':
+        #    if not check_order_matches_diagnosis(current_row.get("CPT_HCPCS", ""), current_row.get("Diagnosis", ""), diagnosis_service_map):
+        #        alert_triggered = True
+        #        alert_details = f"{indicator}: Service '{current_row.get('CPT_HCPCS', '')}' not matched with diagnosis '{current_row.get('Diagnosis', '')}'"
+        
         # 10
         elif rule['type'] == 'duplicate_service_check':
             if duplicate_service_check(history_df, current_row, rule['time_window_days']):
