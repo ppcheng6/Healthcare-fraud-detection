@@ -59,7 +59,8 @@ def render(dataset: pd.DataFrame, history_df: pd.DataFrame):
                 "Dataset Review"
             ]
         )
-    
+
+    #section = "Clusters & Patterns"
     # === Route to Section ===
     if section == "System Overview":
         system_overview.render(dataset)
